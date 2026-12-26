@@ -57,8 +57,8 @@ group('Support',[
  ['reactor','Fusion cell',12000,4,-10,'Compact 10-power generator.','fusion']
 ])
 export const frames={
- starter:['Starter mower',7,24,245,0],industrial:['Industrial mower',11,47,215,15500],
- tractor:['Heavy tractor',15,85,180,36000,'heavy'],robot:['Helper robot',5,14,115,4800],
+ starter:['Starter mower',7,24,175,0],industrial:['Industrial mower',11,47,155,15500],
+ tractor:['Heavy tractor',15,85,130,36000,'heavy'],robot:['Helper robot',5,14,115,4800],
  advanced:['Advanced robot',7,26,145,14500,'advanced'],drone:['Drone',3,9,205,0]
 }
 export const research={heavy:['Heavy tractor',2],advanced:['Advanced robot',1],ballistics:['Blade launcher',1],fusion:['Fusion cell',3],drive:['Permanent +10% drive speed',2]}

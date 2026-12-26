@@ -114,7 +114,7 @@ test('fresh cuts land, a second pass gathers, return pays on arrival',()=>{
  advance(a,25,{direction:()=>({x:1,y:0})});assert.ok(s.looseCount>25)
  advance(a,25,{direction:()=>({x:-1,y:0})});assert.ok(s.cargo.length>25)
  advance(a,30);assert.equal(s.coins,0);assert.deepEqual(s.player,{x:1380,y:980})
- advance(a,10,{direction:()=>({x:0,y:-1})});assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
+ advance(a,14,{direction:()=>({x:0,y:-1})});assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
 })
 test('vacuum gathers distant clippings without cutting',()=>{
  const s=rich();refit(s,0,rig(tile('vac',1,0)),true)
@@ -162,7 +162,7 @@ test('smaller bins preserve old overflow until manually delivered',()=>{
  const n=hydrateState(s),a=sim(n)
  cutCells(n,[4551]);assert.equal(collect(n,4551,a.limit),false)
  advance(a,70);assert.equal(n.pending,500);assert.equal(n.coins,0)
- advance(a,10,{direction:()=>({x:0,y:-1})})
+ advance(a,14,{direction:()=>({x:0,y:-1})})
  assert.equal(n.pending,0);assert.equal(n.coins,500)
 })
 test('outward progression is independent on each side and specialist tools cut faster',()=>{
@@ -185,5 +185,41 @@ test('outward progression is independent on each side and specialist tools cut f
    a.contact([reeds],a.player,.15,'sickle')
    a.contact([brambles],a.player,.22,'flail')
    assert.ok(s.cut[reeds]&&s.cut[brambles])
+ }
+})
+import {geometry} from '../src/geometry.js'
+import {mounted,machineArt} from '../src/art.js'
+import {cellsAlong,centerOf} from '../src/field.js'
+
+test('only player chassis receive the speed reduction',()=>{
+ for(const [type,base] of Object.entries({starter:175,industrial:155,tractor:130,robot:115,advanced:145,drone:205}))
+  assert.equal(build(machine(type)).speed,base)
+})
+test('ranged tools reflect power, tank sharing and actual beam width',()=>{
+ const b=build(rig(tile('tank',1,0),tile('fire',2,0),tile('fire',1,1)))
+ const jet=b.tiles.find(t=>t.id==='fire')
+ assert.equal(geometry(b,jet).radius,98*jet.net.ratio)
+ assert.ok(geometry(b,jet).radius<98)
+ assert.equal(geometry(b,{id:'laser'},.4).length,74)
+ const {x,y}=centerOf(6800)
+ assert.deepEqual(cellsAlong(x,y,0,46,13),[6800,6801,6802,6803])
+})
+test('working heads use real diameters and the rake has open teeth',()=>{
+ const scales=[],rects=[]
+ const c=new Proxy({scale:x=>scales.push(x),fillRect:(...args)=>rects.push(args)}, {get:(o,k)=>o[k]??(()=>{})})
+ for(const [id,width] of Object.entries({blade:34.5,sickle:52,flail:46,chute:70,rake:96})){
+  const b=build(rig(tile(id,1,0)));pose(b,{x:0,y:0,angle:0},0)
+  scales.length=rects.length=0
+  mounted(c,b,b.tiles[0],0,true)
+  assert.equal(scales[0]*16,width)
+ }
+ const painted=(x,y)=>rects.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
+ assert.ok(painted(3,-5));assert.ok(!painted(4,-5))
+})
+test('all parts render on field and in preview with finite coordinates',()=>{
+ const c=new Proxy({}, {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})})
+ for(const id of Object.keys(parts)){
+  const b=build(rig(tile(id,1,0)));pose(b,{x:55,y:80,angle:.6},1)
+  for(const preview of [true,false])machineArt(c,b,1,preview)
  }
 })

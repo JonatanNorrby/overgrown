@@ -1,6 +1,7 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.9.0'
-import {sprite,machineArt} from './art.js?v=0.9.0'
-import {prestigeStars,newState} from './state.js?v=0.9.0'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.10.0'
+import {geometry,pickup} from './geometry.js?v=0.10.0'
+import {sprite,machineArt,mounted,footprint} from './art.js?v=0.10.0'
+import {prestigeStars,newState} from './state.js?v=0.10.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -18,6 +19,7 @@ export class Workshop{
  constructor(get,commit,replace){
   Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Harvest',index:0,id:'rake',r:0})
   const grid=this.grid
+  $('fit-view').onchange=()=>{this.ghost=null;this.draw()}
   $('coverage').onchange=()=>this.draw()
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
   $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
@@ -50,8 +52,8 @@ export class Workshop{
  get g(){return this.get().garage}
  get m(){return this.g.fleet[this.index]}
  pos(e){
-  const r=this.grid.getBoundingClientRect(),n=size(this.m)
-  return {x:Math.floor((e.clientX-r.left)/r.width*n)-Math.floor(n/2),y:Math.floor((e.clientY-r.top)/r.height*n)-Math.floor(n/2)}
+  const r=this.grid.getBoundingClientRect(),span=this.span||size(this.m)
+  return {x:Math.floor(((e.clientX-r.left)/r.width-.5)*span+.5),y:Math.floor(((e.clientY-r.top)/r.height-.5)*span+.5)}
  }
  at(p){return this.m.tiles.find(t=>key(t)===key(p))}
  open(){
@@ -170,28 +172,35 @@ export class Workshop{
   c.scrollTop=y
  }
  draw(msg){
-  const b=build(this.m,this.g.tech),n=size(this.m),ctx=this.grid.getContext('2d'),u=720/n
+  const b=build(this.m,this.g.tech),n=size(this.m),ctx=this.grid.getContext('2d')
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#192f26';ctx.fillRect(0,0,720,720)
-  ctx.translate(360,360);ctx.scale(u/b.unit,u/b.unit)
   pose(b,{x:0,y:0,angle:-Math.PI/2},0)
   const unit=b.unit
+  this.span=n
+  if($('fit-view').checked)for(const t of b.tree){
+   const g=geometry(b,t),r=Math.max(g.radius,t.id==='core'?pickup:unit/2)
+   if(t.id==='gen'){this.span=Math.max(this.span,(r+3)*2/unit);continue}
+   const ex=t.wx+(g.length||0)*Math.cos(t.dir),ey=t.wy+(g.length||0)*Math.sin(t.dir)
+   const extent=Math.max(Math.abs(ex),Math.abs(ey),Math.abs(t.wx),Math.abs(t.wy))+r+3
+   this.span=Math.max(this.span,extent*2/unit)
+  }
+  ctx.translate(360,360);ctx.scale(720/this.span/unit,720/this.span/unit)
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
    const x=(i-n/2)*unit,y=(j-n/2)*unit
    ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
   }
   if($('coverage').checked)for(const t of b.tree){
-   const radius=({core:this.index?unit:25,blade:unit*.75,sickle:26,flail:23,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:108,rake:48,chute:35,frost:115,oil:115})[t.id]
-   if(!radius)continue
-   const w=({fire:.38+.1*(t.net?.ratio||0),laser:.06,saw:.25,boom:.09,launcher:.05,frost:.65,oil:.65})[t.id]
-   ctx.beginPath();if(w)ctx.moveTo(t.wx,t.wy)
-   ctx.arc(t.wx,t.wy,radius,w?t.dir-w:0,w?t.dir+w:Math.PI*2);ctx.closePath()
-   ctx.fillStyle=parts[t.id]?.category==='Harvest'?'#ffc65455':t.id==='fire'?'#ff8b4144':'#c3ee8130';ctx.fill()
+   if(t.id==='core')footprint(ctx,t,{radius:pickup},'#ffc65420')
+   footprint(ctx,t.id==='gen'?b.tree[0]:t,geometry(b,t),parts[t.id]?.category==='Harvest'?'#ffc65438':t.id==='fire'?'#ff8b4144':'#c3ee8124')
   }
   machineArt(ctx,b,0,true)
   if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
   if(this.ghost&&!this.at(this.ghost)&&(this.ghost.x||this.ghost.y)&&(this.drag||this.id)){
    const tile=this.drag||this
-   ctx.globalAlpha=.6;sprite(ctx,tile.id,this.ghost.x*unit,this.ghost.y*unit,unit,tile.r*Math.PI/2);ctx.globalAlpha=1
+   const g={id:tile.id,wx:this.ghost.x*unit,wy:this.ghost.y*unit,dir:(tile.r-1)*Math.PI/2}
+   ctx.save();ctx.globalAlpha=.65
+   if($('coverage').checked)footprint(ctx,g,geometry(b,g),'#baff8466')
+   mounted(ctx,b,g,0,true);ctx.restore()
   }
   const metrics=$('metrics');metrics.replaceChildren()
   const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''

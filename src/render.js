@@ -1,7 +1,8 @@
-import {bounds} from './lawn.js?v=0.9.0'
-import { machineArt,effect,sprite } from './art.js?v=0.9.0';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.9.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.9.0';
+import {landingTime,shotRadius} from './geometry.js?v=0.10.0'
+import {bounds} from './lawn.js?v=0.10.0'
+import { machineArt,effect,sprite } from './art.js?v=0.10.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.10.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.10.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -260,10 +261,10 @@ export class Renderer {
     }
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
     this.depot(ctx)
-    for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/.23)*14:0)
+    for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/landingTime)*14:0)
     {
       for(const e of sim.effects)effect(ctx,e)
-      for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,27,0,sim.time)
+      for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,2*shotRadius,0,sim.time)
       for(const a of sim.actors){machineArt(ctx,a.b,sim.time);this.feedback(ctx,a,sim.time)}
     }
     for(const p of this.particles){

@@ -1,0 +1,76 @@
+import { load, persist, exportSave, parseSave } from './save.js';
+import { purchase, advanceField, newState } from './state.js';
+import { Renderer } from './render.js';
+import { Simulation } from './simulation.js';
+import { Input } from './input.js';
+import { UI } from './ui.js';
+
+const $=id=>document.getElementById(id);
+const canvas=$('field'), settings=$('settings');
+let storage;
+try { storage=window.localStorage; } catch { storage={getItem(){throw Error('Storage disabled')},setItem(){throw Error('Storage disabled')}}; }
+const loaded=load(storage);
+let state=loaded.state;
+let dirty=!loaded.error, uiDirty=true;
+let saveBlocked=!!loaded.error;
+const renderer=new Renderer(canvas,state);
+const ui=new UI(state,id=>{
+  if(purchase(state,id)){changed();ui.refresh();save();}
+});
+const sim=new Simulation(state,(indices,result,actor)=>{
+  renderer.cut(indices,result,actor);changed();
+},()=>{changed();ui.refresh();save();input.clear();});
+const input=new Input(canvas,()=>!settings.open&&!sim.finished);
+function changed(){dirty=true;uiDirty=true;}
+function save(force=false) {
+  if(saveBlocked&&!force){ui.saveStatus(false,true);return false;}
+  const ok=persist(storage,state);
+  if(ok){dirty=false;saveBlocked=false;}
+  ui.saveStatus(ok);return ok;
+}
+function replaceState(next){
+  state=next;renderer.state=state;sim.state=state;ui.state=state;
+  renderer.rebuild();sim.reset();input.clear();
+  $('effects-toggle').checked=state.settings.effects;
+  changed();ui.refresh();save(true);
+}
+$('next-field').addEventListener('click',()=>{
+  if(advanceField(state)){renderer.rebuild();sim.reset();input.clear();changed();ui.refresh();save();canvas.focus({preventScroll:true});}
+});
+$('settings-toggle').addEventListener('click',()=>{input.clear();settings.showModal();});
+$('effects-toggle').checked=state.settings.effects;
+$('effects-toggle').addEventListener('change',e=>{state.settings.effects=e.target.checked;if(!e.target.checked){renderer.particles=[];renderer.labels=[];}changed();save();});
+$('save-now').addEventListener('click',()=>{
+  if(saveBlocked&&!confirm('Replace the unreadable local save with your current game?'))return;
+  $('settings-status').textContent=save(true)?'Progress saved.':'Local storage is unavailable. Try exporting your save.';
+});
+$('export-save').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([exportSave(state)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='overgrown-save.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('settings-status').textContent='Save export created.';
+});
+$('import-save').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try {
+    const next=parseSave(await file.text());
+    if(confirm('Replace your current progress with this save?')){replaceState(next);$('settings-status').textContent='Save imported.';}
+  } catch(error){$('settings-status').textContent='Could not import: '+error.message;}
+  e.target.value='';
+});
+$('reset-save').addEventListener('click',()=>{
+  if(confirm('Reset all Overgrown progress on this device? This cannot be undone.')){replaceState(newState());$('settings-status').textContent='Progress reset.';}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){input.clear();if(dirty)save();}});
+window.addEventListener('pagehide',()=>{if(dirty)save();});
+setInterval(()=>{if(dirty)save();},3000);
+ui.refresh();if(loaded.error)ui.saveStatus(false,true);else save();
+let previous=performance.now(),uiClock=0;
+function frame(now){
+  const dt=Math.min(.05,(now-previous)/1000);previous=now;
+  if(!settings.open&&!document.hidden)sim.step(dt,input);
+  renderer.frame(sim,dt);
+  uiClock+=dt;
+  if(uiDirty&&uiClock>.09){ui.refresh();uiDirty=false;uiClock=0;}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

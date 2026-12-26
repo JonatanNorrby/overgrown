@@ -1,11 +1,11 @@
 // All balance values and progression content live here.
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 export const WORLD = Object.freeze({ width: 2760, height: 1680, margin: 30, cell: 18 });
 export const COLS = Math.floor((WORLD.width - WORLD.margin * 2) / WORLD.cell);
 export const ROWS = Math.floor((WORLD.height - WORLD.margin * 2) / WORLD.cell);
 export const TOTAL_CELLS = COLS * ROWS;
 export const SAVE_KEY = 'overgrown.save.v1';
-export const SAVE_SCHEMA = 4;
+export const SAVE_SCHEMA = 5;
 
 export const V3_UPGRADES = {"workshop":[480,1,1],"width":[850,3.1,2],"speed":[1000,3.1,2],"clover":[1900,1,1],"milestones":[4500,1,1],"operator":[3600,1,1],"automation":[3600,1,1],"brush":[5500,1,1],"flame":[12500,1,1],"embers":[26000,1,1],"wings":[7000,1,1],"sweep":[16000,1,1],"rake":[24000,1,1],"overdrive":[62000,1,1],"helper":[5500,3.2,2],"routing":[13000,1,1],"relay":[26000,1,1],"edge":[7500,1,1],"drone":[16500,1,1],"salvage":[26000,1,1],"hive":[65000,1,1]};
 export const V2_UPGRADES = {
@@ -64,3 +64,6 @@ export function fieldConfig(index) {
     denseTime: .20,
   };
 }
+
+export const DEPOT = {x:WORLD.width/2,y:85,rx:110,ry:55}
+export const atDepot=p=>Math.abs(p.x-DEPOT.x)<=DEPOT.rx && Math.abs(p.y-DEPOT.y)<=DEPOT.ry

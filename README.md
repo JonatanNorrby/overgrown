@@ -4,6 +4,12 @@
 
 Move with WASD, arrows, your pointer or a touch drag. Every fifth field has more dense grass. Golden clovers pay triple. Open Workshop with U and deploy with U, Escape or Deploy. The simulation pauses in the menus.
 
+## Harvest
+
+Cut grass lands as orange piles. Double back to gather it into the shared fleet bin. A full bin leaves new clippings on the ground. Drive the main mower into the yellow north depot or use E to drive there automatically. Steering cancels the trip. Only delivery pays. Once mowing reaches 100%, use Sweep remaining to gather leftovers, then deliver the final load for the bonus.
+
+Fit a rear rake for a wider pickup path, a catcher chute close to a cutter for immediate collection, or a powered vacuum for long reach. Hoppers add 400 slots each, doubled when touching a baler. Helpers with a control unit can focus on collection. All helpers gather leftovers after mowing finishes. Loose grass and cargo persist in saves. Previously paid grass stays paid.
+
 ## Workshop
 
 Select a part and tap a free side of the chassis or a mounted tile. Drag to reposition, click to select and press R to rotate. Each placement uses a spare or buys one. Removing a part stores it and any detached branches. Undo restores the previous edit while in the builder. The center deck always works. Coverage shows nominal ranges at rest, clipped at grid edges. Moving joints use a breadth-first attachment tree, so keep their downstream parts separate from other supports.

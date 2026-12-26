@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newState,hydrateState,cutCells,claimField,advanceField} from '../src/state.js'
-import {fieldConfig,TOTAL_CELLS} from '../src/config.js'
-import {garage,machine,valid,build,pose,refit,parts,size} from '../src/parts.js'
+import {collect,unload,newState,hydrateState,cutCells,claimField,advanceField} from '../src/state.js'
+import {DEPOT,atDepot,fieldConfig,TOTAL_CELLS} from '../src/config.js'
+import {binSize,garage,machine,valid,build,pose,refit,parts,size} from '../src/parts.js'
 import {Simulation} from '../src/simulation.js'
 import {prestige} from '../src/workshop.js'
 import {cameraFor,pointerToWorld} from '../src/viewport.js'
@@ -21,7 +21,7 @@ test('old saves keep progress and refund once',()=>{
 test('fields and rewards survive transitions',()=>{
  const s=rich();refit(s,0,rig(tile('arm',1,0)),true);assert.equal(TOTAL_CELLS,13500)
  for(let i=0;i<30;i++)assert.equal(fieldConfig(i).challenge,(i+1)%5===0)
- cutCells(s,Array.from(s.cut.keys()));assert.equal(cutCells(s,[0]).count,0);assert.ok(claimField(s));assert.ok(!claimField(s));advanceField(s);assert.equal(s.garage.fleet[0].tiles.length,1)
+ cutCells(s,Array.from(s.cut.keys()));assert.equal(cutCells(s,[0]).count,0);assert.ok(!claimField(s));for(let i=0;i<TOTAL_CELLS;i++)collect(s,i,TOTAL_CELLS);assert.ok(!claimField(s));s.player={...DEPOT};unload(s);assert.ok(claimField(s));assert.ok(!claimField(s));advanceField(s);assert.equal(s.garage.fleet[0].tiles.length,1)
 })
 test('validate geometry, duplicates, extensions and mount points',()=>{
  for(const m of [rig(tile('arm',0,0)),rig(tile('blade',2,0)),rig(tile('arm',1,1)),rig(tile('arm',1,0),tile('blade',1,0)),rig(tile('missing',1,0))])assert.ok(!valid(m))
@@ -71,6 +71,41 @@ test('save round trip, storage errors, validation and camera',()=>{
  assert.throws(()=>hydrateState({...s,garage:{}}));assert.throws(()=>hydrateState({...s,schema:999}))
  const p=s.player;assert.deepEqual(pointerToWorld({x:.5,y:.5},cameraFor(p,1440,810)),p)
 })
-test('helper completes final dense patches autonomously',()=>{
- const s=rich();s.fieldIndex=4;s.garage.fleet.push(machine('robot'));cutCells(s,Array.from(s.cut.keys()).slice(30));const a=sim(s);advance(a,2500);assert.ok(a.finished)
+test('helper sweeps final dense patches before player delivery',()=>{
+ const s=rich();s.fieldIndex=4;s.garage.fleet.push(machine('robot'));s.cut.fill(1,30);s.cutCount=TOTAL_CELLS-30;const a=sim(s);advance(a,2500);assert.equal(s.cargo.length,30);assert.ok(!a.finished);a.returning=true;advance(a,150);assert.ok(a.finished)
+})
+test('ground, cargo and delivery are distinct, persistent and pay once',()=>{
+ const s=newState(43);cutCells(s,[0,1,2]);assert.equal(s.coins,0)
+ assert.ok(collect(s,1,1));assert.ok(!collect(s,2,1));assert.ok(!collect(s,1,2))
+ assert.equal(unload(s),0);assert.equal(s.coins,0)
+ const next=parseSave(exportSave(s));assert.deepEqual(next,s)
+ const amount=next.pending;next.player={...DEPOT};assert.equal(unload(next),amount)
+ assert.equal(unload(next),0);assert.equal(next.coins,amount);assert.equal(next.looseCount,2)
+ assert.throws(()=>hydrateState({...s,cargo:[0]}))
+})
+test('old workshop stays intact with no retroactive grass debt',()=>{
+ const s=rich();refit(s,0,rig(tile('vac',0,-1)),true);s.schema=4;s.cut[10]=1
+ delete s.loose;delete s.cargo
+ const n=hydrateState(s);assert.deepEqual(n.garage,s.garage);assert.equal(n.coins,s.coins);assert.equal(n.looseCount,0)
+})
+test('bin bonuses require adjacent balers and never stack per hopper',()=>{
+ const s=rich();refit(s,0,rig(tile('bin',0,1),tile('press',0,2),tile('press',1,1),tile('bin',-1,0)),true)
+ assert.equal(binSize(s.garage),1700)
+})
+test('fresh cuts land, a second pass gathers, return pays on arrival',()=>{
+ const s=newState(),a=sim(s)
+ advance(a,25,{direction:()=>({x:1,y:0})});assert.ok(s.looseCount>25)
+ advance(a,25,{direction:()=>({x:-1,y:0})});assert.ok(s.cargo.length>25)
+ a.returning=true;advance(a,15);assert.equal(s.coins,0)
+ advance(a,110);assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
+})
+test('vacuum gathers distant clippings without cutting',()=>{
+ const s=rich();refit(s,0,rig(tile('vac',1,0)),true)
+ cutCells(s,[45*150+80]);advance(sim(s),1);assert.equal(s.cargo.length,1);assert.equal(s.cutCount,1)
+})
+test('cleanup gathers the last piles but still requires drop-off',()=>{
+ const s=newState();s.cut.fill(1);s.cutCount=TOTAL_CELLS;s.loose[0]=s.loose[1234]=1;s.looseCount=2
+ const a=sim(s);a.sweeping=true;advance(a,350)
+ assert.equal(s.cargo.length,2);assert.equal(s.coins,0);assert.ok(!a.finished)
+ a.returning=true;advance(a,200);assert.ok(a.finished);assert.ok(s.coins>=602)
 })

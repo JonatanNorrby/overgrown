@@ -1,6 +1,6 @@
-import { machineArt,effect,sprite } from './art.js?v=0.6.0';
-import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig } from './config.js?v=0.6.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.6.0';
+import { machineArt,effect,sprite } from './art.js?v=0.7.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig } from './config.js?v=0.7.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.7.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -19,7 +19,11 @@ export class Renderer {
     this.particles=[];this.labels=[];
     this.drawGround();this.drawGrass();
     const map=this.mapLayer.getContext('2d');map.fillStyle='#426730';map.fillRect(0,0,COLS,ROWS);map.fillStyle='#b9cc83';
-    for(let i=0;i<TOTAL_CELLS;i++)if(this.state.cut[i])map.fillRect(i%COLS,Math.floor(i/COLS),1,1);
+    this.falling=new Set()
+    for(let i=0;i<TOTAL_CELLS;i++)if(this.state.cut[i]){
+      this.mark(i)
+      if(this.state.loose[i])this.pile(this.grass.getContext('2d'),i)
+    }
   }
   drawGround(){
     const ctx=this.ground.getContext('2d'), rand=seeded(this.state.seed+20);
@@ -117,24 +121,59 @@ export class Renderer {
   cut(indices,result,actor){
     const grass=this.grass.getContext('2d'),map=this.mapLayer.getContext('2d');map.fillStyle='#b9cc83';
     for(const i of indices){
-      const p=centerOf(i);grass.clearRect(p.x-S/2,p.y-S/2,S,S);map.fillRect(i%COLS,Math.floor(i/COLS),1,1);
+      const p=centerOf(i);grass.clearRect(p.x-S/2,p.y-S/2,S,S);this.mark(i);this.falling.add(i);
       if(!this.state.settings.effects || this.particles.length>=350)continue;
       for(let j=0;j<3;j++){
         const angle=Math.random()*Math.PI*2,speed=30+Math.random()*90;
         this.particles.push({x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:.45+Math.random()*.4,size:2+Math.random()*3,angle,spin:Math.random()*9-4,color:['#e4efac','#758f3f','#b4d774','#456e32'][Math.floor(Math.random()*4)]});
       }
     }
-    if(this.state.settings.effects && this.labels.length<18 && result.earnings>0){
-      const previous=this.labels.at(-1);
-      if(previous&&previous.life>.65&&Math.hypot(previous.x-actor.x,previous.y-actor.y)<52){previous.value+=result.earnings;previous.lucky=previous.lucky||result.lucky>0;}
-      else this.labels.push({x:actor.x,y:actor.y-18,value:result.earnings,life:1,lucky:result.lucky>0});
+  }
+  mark(i){
+    const map=this.mapLayer.getContext('2d')
+    map.fillStyle=this.state.loose[i]?'#ffad38':'#b9cc83'
+    map.fillRect(i%COLS,Math.floor(i/COLS),1,1)
+  }
+  pile(ctx,i,h=0){
+    const p=centerOf(i),x=p.x+(i%5)-2,y=p.y+(i%3)-1
+    ctx.fillStyle='#32401d66';ctx.fillRect(x-6,y+2,13,4)
+    ctx.fillStyle='#494920';ctx.fillRect(x-6,y-h,12,4);ctx.fillRect(x-4,y-h-3,8,4)
+    ctx.fillStyle=goldenClover(this.state.seed,i)?'#ffcd37':'#e5ad46'
+    ctx.fillRect(x-5,y-h,10,2);ctx.fillRect(x-3,y-h-3,5,3)
+    ctx.fillStyle='#fff3a0';ctx.fillRect(x-2,y-h-4,3,2);ctx.fillRect(x+2,y-h-1,2,2)
+  }
+  harvest(ids,paid){
+    const grass=this.grass.getContext('2d')
+    for(const i of ids){
+      this.mark(i);this.falling.delete(i)
+      const p=centerOf(i);grass.clearRect(p.x-S/2,p.y-S/2,S,S)
     }
+    if(paid){
+      const last=this.labels.at(-1)
+      if(last&&last.life>.8)last.value+=paid
+      else this.labels.push({x:DEPOT.x,y:DEPOT.y+100,value:paid,life:1.55,lucky:true})
+    }
+  }
+  depot(ctx){
+    const {x,y,rx,ry}=DEPOT
+    ctx.save();ctx.translate(x,y)
+    round(ctx,-rx,-ry,2*rx,2*ry,9,'#17332855')
+    ctx.strokeStyle='#ffda65';ctx.lineWidth=4;ctx.setLineDash([12,6]);ctx.strokeRect(-rx,-ry,2*rx,2*ry)
+    round(ctx,-82,-ry-27,164,26,5,'#19372b')
+    ctx.fillStyle='#ffe483';ctx.textAlign='center';ctx.font='bold 15px system-ui';ctx.fillText('▼  DROP-OFF  ▼',0,-ry-9)
+    for(const side of [-1,1])for(let i=-1;i<=1;i++)sprite(ctx,'press',side*(rx+17),i*27,28)
+    ctx.restore()
   }
   frame(sim,dt,camera){
     const ctx=this.ctx,{x,y,width,height}=camera;
     ctx.setTransform(this.canvas.width/width,0,0,this.canvas.height/height,-x*this.canvas.width/width,-y*this.canvas.height/height);
     ctx.drawImage(this.ground,x,y,width,height,x,y,width,height);
+    for(const i of this.falling)if(!sim.landing.has(i)){
+      this.pile(this.grass.getContext('2d'),i);this.falling.delete(i)
+    }
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
+    this.depot(ctx)
+    for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/.23)*14:0)
     if(!sim.finished){
       for(const e of sim.effects)effect(ctx,e)
       for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,27,0,sim.time)
@@ -160,6 +199,13 @@ export class Renderer {
     ctx.drawImage(this.mapLayer,M*sx,M*sy,COLS*S*sx,ROWS*S*sy);
     ctx.fillStyle='#fff2b314';ctx.fillRect(camera.x*sx,camera.y*sy,camera.width*sx,camera.height*sy);
     ctx.strokeStyle='#fff5cd';ctx.lineWidth=1.5;ctx.strokeRect(camera.x*sx+.5,camera.y*sy+.5,Math.min(w-1,camera.width*sx),Math.min(h-1,camera.height*sy));
+    round(ctx,DEPOT.x*sx-10,1,20,10,2,'#183228')
+    round(ctx,DEPOT.x*sx-8,3,16,6,1,'#ffde61')
+    if(this.state.looseCount<=80&&this.state.looseCount){
+      for(let i=0;i<TOTAL_CELLS;i++)if(this.state.loose[i]){
+        const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,'#fb8029')
+      }
+    }
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');
 
     ellipse(ctx,sim.player.x*sx,sim.player.y*sy,3,3,'#fff7dd');

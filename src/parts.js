@@ -14,12 +14,24 @@ group('Frames',[
  ['split','Splitter',350,1,0,'Four-way fuel junction and power conductor.'],
  ['wire','Power cable',100,0,0,'Low-weight electrical bridge between modules.']
 ])
+group('Harvest',[
+ ['rake','Grass rake',220,1,0,'Sweep loose clippings within 48 units of this tile. Try mounting it behind the mower.'],
+ ['bin','Grass hopper',450,3,0,'Add 400 spaces to the shared bin, even on a helper.'],
+ ['vac','Vacuum',1650,3,2,'Suction collects loose clippings within 108 units. Works anywhere on the frame.'],
+ ['press','Baler',2100,4,0,'Doubles the extra space of each adjacent hopper. One baler per hopper is enough.'],
+ ['chute','Catcher chute',900,2,0,'Bag fresh cuts immediately within 35 units, before they land. Mount beside a blade.']
+])
+export function binSize(g){
+ let size=({starter:500,industrial:1000,tractor:1800})[g.fleet[0].type]
+ for(const m of g.fleet)for(const t of m.tiles)if(t.id==='bin')
+  size+=m.tiles.some(v=>v.id==='press'&&near(t,v))?800:400
+ return size
+}
 group('Tools',[
  ['blade','Rotary blade',550,3,2,'Spinning cutter. Mount on an arm for more reach.'],
  ['fire','Flamethrower',3300,4,1,'Q fires a cone. Connect a tank directly or through pipes.'],
  ['saw','Chainsaw',1900,4,3,'Narrow forward cut. Triple contact on thick grass.'],
  ['laser','Laser',5400,4,6,'Long precision beam. High heat.'],
- ['vac','Vacuum',2600,3,3,'Pull nearby grass into an adjacent blade or the deck.'],
  ['boom','Boomerang',4200,3,3,'Launch a returning blade every 4 seconds.'],
  ['coil','Tesla coil',6800,5,6,'Arc between nearby tufts every 3 seconds.'],
  ['hammer','Shockwave hammer',5200,7,5,'Send a cutting wave every 6 seconds.'],
@@ -57,7 +69,7 @@ export function graph(m){
  for(let i=0;i<tree.length;i++)for(const p of left)if(near(tree[i],p)){tree.push({...p,parent:i});left.delete(p)}
  return {tree,left}
 }
-export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow']
+export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow','Collect']
 export function valid(m){
  if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles)||m.tiles.length>360)return false
  if(m.tiles.some(p=>!p||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
@@ -112,7 +124,7 @@ export function build(m,tech=[]){
  for(const t of tiles){
    const d=parts[t.id];mass+=d.mass;supply+=Math.max(0,-d.power);demand+=Math.max(0,d.power)
    t.cooled=tiles.some(v=>v.id==='cool'&&near(v,t));t.timer=0
-   t.intake=tree.find(v=>['blade','core'].includes(v.id)&&near(v,t))
+
  }
  const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&tiles.some(v=>near(v,t)&&parts[v.id].mass>=4)).length
  const speed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)/ (1+.16*mass/capacity+Math.max(0,mass/capacity-1))

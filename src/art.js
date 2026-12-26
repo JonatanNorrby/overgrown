@@ -1,4 +1,4 @@
-import {parts} from './parts.js?v=0.6.0'
+import {parts} from './parts.js?v=0.7.0'
 const tau=Math.PI*2
 export function sprite(c,id,x,y,size,angle=0,time=0){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/16,size/16)
@@ -26,7 +26,11 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   if(id==='launcher')rotor()
  }else{
   body(color)
-  if(id==='tank'){box(6,0,4,3,ink);for(const j of [5,10])box(2,j,12,2,'#733929');box(7,7,2,3,gold)}
+  if(id==='rake'){box(2,3,12,10,ink);for(let i=3;i<15;i+=2)box(i,1,1,10,gold);box(2,9,12,2,light)}
+  else if(id==='bin'){box(3,3,10,9,ink);box(4,5,8,6,'#78983a');box(5,4,4,3,'#bce775');box(3,12,10,2,gold)}
+  else if(id==='press'){box(3,4,10,8,gold);for(const j of [5,10])box(j,4,1,8,ink);box(2,2,12,2,light)}
+  else if(id==='chute'){box(2,2,12,5,ink);box(5,6,6,7,ink);box(3,3,10,2,cyan);box(7,5,2,7,cyan)}
+  else if(id==='tank'){box(6,0,4,3,ink);for(const j of [5,10])box(2,j,12,2,'#733929');box(7,7,2,3,gold)}
   else if(id==='solar'){for(let j=4;j<13;j+=4){box(3,j,10,1,light);box(j,2,1,11,light)}}
   else if(id==='battery'||id==='cap'){box(6,0,4,2,metal);box(5,7,6,2,ink);box(7,5,2,6,ink)}
   else if(id==='hammer'){box(7,7,2,7,ink);box(0,2,16,6,ink);box(1,3,14,3,light)}
@@ -46,7 +50,7 @@ export function machineArt(c,b,time,preview=false){
   const core=t.id==='core'
   const angle=core?t.turn:t.dir+Math.PI/2
   sprite(c,core?b.m.type:t.id,t.wx,t.wy,u*(core&&b.tiles.length===0?1.55:1),angle,time)
-  if(preview&&!core&&['fire','oil','laser','saw','frost','launcher','boom','slide','vac'].includes(t.id)){
+  if(preview&&!core&&['fire','oil','laser','saw','frost','launcher','boom','slide'].includes(t.id)){
    c.save();c.translate(t.wx,t.wy);c.rotate(t.dir);c.fillStyle='#fff4ae';c.beginPath();c.moveTo(u*.52,0);c.lineTo(u*.29,-u*.13);c.lineTo(u*.29,u*.13);c.fill();c.restore()
   }
  }

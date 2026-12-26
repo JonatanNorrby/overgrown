@@ -1,6 +1,6 @@
-import {parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.6.0'
-import {sprite,machineArt} from './art.js?v=0.6.0'
-import {newState} from './state.js?v=0.6.0'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.7.0'
+import {sprite,machineArt} from './art.js?v=0.7.0'
+import {newState} from './state.js?v=0.7.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -16,7 +16,7 @@ export function prestige(s){
 }
 export class Workshop{
  constructor(get,commit,replace){
-  Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Tools',index:0,id:'blade',r:0})
+  Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Harvest',index:0,id:'rake',r:0})
   const grid=this.grid
   $('coverage').onchange=()=>this.draw()
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
@@ -100,7 +100,7 @@ export class Workshop{
   program.value=this.m.mode;program.hidden=!this.index;program.disabled=!count(this.m,'cpu')
   program.title='Add a control unit to program this machine'
   $('undo').disabled=!this.last
-  for(const tab of ['Tools','Frames','Support','Fleet','Plans','Prestige']){
+  for(const tab of ['Harvest','Tools','Frames','Support','Fleet','Plans','Prestige']){
    const b=el('button',tab,nav,()=>{this.tab=tab;this.render();$('catalog').scrollTop=0})
    b.classList.toggle('active',this.tab===tab)
   }
@@ -156,7 +156,8 @@ export class Workshop{
     el('button',name+' · '+(owned?'Researched':cost+' ★'),c,()=>{g.stars-=cost;g.tech.push(id);this.last=null;this.commit();this.render()}).disabled=owned||g.stars<cost
    }
   }else{
-   note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
+   if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the north depot to sell. A control unit enables Collect mode on helpers.')
+   else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
     const choose=()=>{this.selected=null;this.id=d.id;this.r=0;this.draw();for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
@@ -178,12 +179,12 @@ export class Workshop{
    ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
   }
   if($('coverage').checked)for(const t of b.tree){
-   const radius=({core:this.index?unit:25,blade:unit*.75,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:54,frost:115,oil:115})[t.id]
+   const radius=({core:this.index?unit:25,blade:unit*.75,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:108,rake:48,chute:35,frost:115,oil:115})[t.id]
    if(!radius)continue
    const w=({fire:.38+.1*(t.net?.ratio||0),laser:.06,saw:.25,boom:.09,launcher:.05,frost:.65,oil:.65})[t.id]
    ctx.beginPath();if(w)ctx.moveTo(t.wx,t.wy)
    ctx.arc(t.wx,t.wy,radius,w?t.dir-w:0,w?t.dir+w:Math.PI*2);ctx.closePath()
-   ctx.fillStyle=t.id==='fire'?'#ff8b4144':'#c3ee8130';ctx.fill()
+   ctx.fillStyle=parts[t.id]?.category==='Harvest'?'#ffc65455':t.id==='fire'?'#ff8b4144':'#c3ee8130';ctx.fill()
   }
   machineArt(ctx,b,0,true)
   if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
@@ -194,7 +195,7 @@ export class Workshop{
   const metrics=$('metrics');metrics.replaceChildren()
   const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''
   tag(n+' × '+n);tag('Load '+b.mass+'/'+b.capacity,b.mass>b.capacity);tag('Speed '+Math.round(b.speed))
-  tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Storage '+b.battery)
+  tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')
  }

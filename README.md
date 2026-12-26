@@ -4,6 +4,8 @@ A cozy incremental mowing game. Reclaim overgrown fields, collect leaf coins, bu
 
 ## Play
 
+**[Play Overgrown in your browser](https://jonatannorrby.github.io/overgrown/)** — no downloads or installation needed once Pages deploys.
+
 Move your mouse over the field to steer your mower, use WASD / arrow keys, or touch and drag. Every patch pays leaf coins. Clearing 100% of a field awards a bonus and unlocks the next one.
 
 Upgrades increase cutting radius, speed, coin yield, or autonomous helpers. The game autosaves to browser localStorage every three seconds, when upgrading/completing a field, and when leaving the page. The settings menu includes save export/import and a full reset. Offline earnings are not implemented.
@@ -28,7 +30,7 @@ Requires Node.js 20+ (built-in test runner).
 
 ## GitHub Pages
 
-In the repository, open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/ (root)**, then save. The site uses relative paths and contains a .nojekyll marker; no compilation is needed. The game will be available at `https://<username>.github.io/<repository>/` after Pages deploys.
+In the repository, open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/ (root)**, then save. The site uses relative paths and contains a .nojekyll marker; no compilation is needed. The published game URL is [jonatannorrby.github.io/overgrown/](https://jonatannorrby.github.io/overgrown/).
 
 ## Architecture
 

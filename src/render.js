@@ -1,5 +1,5 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, equipment } from './config.js';
-import { centerOf, seeded } from './field.js';
+import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.2.0';
+import { centerOf, seeded, densePatch, cellRandom } from './field.js?v=0.2.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -58,28 +58,50 @@ export class Renderer {
     ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
   }
   drawGrass(){
-    const ctx=this.grass.getContext('2d'),rand=seeded(this.state.seed);
-    const palette=fieldConfig(this.state.fieldIndex).palette;
+    const ctx=this.grass.getContext('2d');
+    this.stage=fieldConfig(this.state.fieldIndex);
+    this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(this.stage,this.state.seed,i));
+    this.trim=new Uint8Array(TOTAL_CELLS);
     ctx.clearRect(0,0,W,H);
-    for(let i=0;i<TOTAL_CELLS;i++){
-      const p=centerOf(i),x=p.x-S/2,y=p.y-S/2;
-      ctx.save();ctx.beginPath();ctx.rect(x,y,S,S);ctx.clip();
-      const patch=(Math.sin(x*.024+Math.cos(y*.02)*2)+Math.cos(y*.032+x*.012))*0.5;
-      ctx.fillStyle=palette[patch>.2?1:0];ctx.fillRect(x,y,S,S);
-      for(let j=0;j<20;j++){
-        const bx=x+rand()*S,by=y+rand()*S,bl=5+rand()*9,lean=(rand()-.5)*8;
-        ctx.fillStyle=['#315b35',palette[0],palette[1],palette[2],'#a2bf69'][Math.floor(rand()*5)];
-        ctx.beginPath();ctx.moveTo(bx-1.6,by+2);ctx.quadraticCurveTo(bx-2,by-bl*.55,bx+lean,by-bl);ctx.quadraticCurveTo(bx+1,by-bl*.35,bx+1.4,by+2);ctx.fill();
-      }
-      if(rand()<.115){
-        const fx=p.x+(rand()-.5)*8,fy=p.y+(rand()-.5)*8;
-        line(ctx,fx,fy+3,fx+1,fy-3,'#aac182',1.3);
-        const color=rand()>.5?'#fff0c1':'#eed19b';
-        for(let a=0;a<5;a++){const ang=a*Math.PI*2/5;ellipse(ctx,fx+Math.cos(ang)*2,fy-2+Math.sin(ang)*2,1.8,1.8,color);}
-        ellipse(ctx,fx,fy-2,1.2,1.2,'#bc9145');
-      }
-      ctx.restore();
-      if(this.state.cut[i])ctx.clearRect(x,y,S,S);
+    for(let i=0;i<TOTAL_CELLS;i++)this.paintGrassCell(i);
+  }
+  paintGrassCell(i){
+    const ctx=this.grass.getContext('2d'),p=centerOf(i),x=p.x-S/2,y=p.y-S/2;
+    ctx.clearRect(x,y,S,S);
+    if(this.state.cut[i])return;
+    const rand=seeded(Math.floor(cellRandom(this.state.seed,i,4)*0x7fffffff));
+    const thick=this.dense[i],trim=Math.min(2,Math.floor(this.state.work[i]*3));
+    this.trim[i]=trim;
+    const palette=this.stage.palette;
+    const patch=(Math.sin(x*.024+Math.cos(y*.02)*2)+Math.cos(y*.032+x*.012))*0.5;
+    ctx.save();ctx.beginPath();ctx.rect(x,y,S,S);ctx.clip();
+    ctx.fillStyle=thick?['#394c2b','#58633b','#758b48'][trim]:palette[patch>.2?1:0];
+    ctx.fillRect(x,y,S,S);
+    const blades=thick?28-trim*7:20;
+    for(let j=0;j<blades;j++){
+      const bx=x+rand()*S,by=y+rand()*S;
+      const bl=(thick?8+rand()*12:5+rand()*9)*(1-trim*.28),lean=(rand()-.5)*(thick?10:8);
+      ctx.fillStyle=(thick?['#40512d','#5f7133','#8b9b48','#b4a05b','#d5ba72']:['#315b35',palette[0],palette[1],palette[2],'#a2bf69'])[Math.floor(rand()*5)];
+      ctx.beginPath();ctx.moveTo(bx-1.6,by+2);ctx.quadraticCurveTo(bx-2,by-bl*.55,bx+lean,by-bl);ctx.quadraticCurveTo(bx+1,by-bl*.35,bx+1.4,by+2);ctx.fill();
+    }
+    if(thick && trim<2 && rand()<.62){
+      // Ochre seed heads make the dense patches readable even at small sizes.
+      const fx=p.x+(rand()-.5)*8,fy=p.y+(rand()-.5)*8;
+      line(ctx,fx,fy+4,fx+1,fy-5,'#ada66d',1.2);
+      ellipse(ctx,fx+1,fy-5,1.3,2.4,'#e1c888');
+    }else if(!thick && rand()<.115){
+      const fx=p.x+(rand()-.5)*8,fy=p.y+(rand()-.5)*8;
+      line(ctx,fx,fy+3,fx+1,fy-3,'#aac182',1.3);
+      const color=rand()>.5?'#fff0c1':'#eed19b';
+      for(let a=0;a<5;a++){const ang=a*Math.PI*2/5;ellipse(ctx,fx+Math.cos(ang)*2,fy-2+Math.sin(ang)*2,1.8,1.8,color);}
+      ellipse(ctx,fx,fy-2,1.2,1.2,'#bc9145');
+    }
+    ctx.restore();
+  }
+  wear(indices){
+    for(const i of indices){
+      const trim=Math.min(2,Math.floor(this.state.work[i]*3));
+      if(!this.state.cut[i] && trim!==this.trim[i])this.paintGrassCell(i);
     }
   }
   cut(indices,result,actor){
@@ -94,8 +116,8 @@ export class Renderer {
     }
     if(this.state.settings.effects && this.labels.length<18 && result.earnings>0){
       const previous=this.labels.at(-1);
-      if(previous&&previous.life>.65&&Math.hypot(previous.x-actor.x,previous.y-actor.y)<52){previous.value+=result.earnings;}
-      else this.labels.push({x:actor.x,y:actor.y-18,value:result.earnings,life:1});
+      if(previous&&previous.life>.65&&Math.hypot(previous.x-actor.x,previous.y-actor.y)<52){previous.value+=result.earnings;previous.lucky=previous.lucky||result.lucky>0;}
+      else this.labels.push({x:actor.x,y:actor.y-18,value:result.earnings,life:1,lucky:result.lucky>0});
     }
   }
   drawMower(actor,radius,helper=false){
@@ -131,7 +153,7 @@ export class Renderer {
     ctx.drawImage(this.ground,0,0);ctx.drawImage(this.grass,0,0);
     const gear=equipment(this.state.levels);
     if(!sim.finished){
-      for(const helper of sim.helpers)this.drawMower(helper,Math.max(20,gear.radius*.66),true);
+      for(const helper of sim.helpers)this.drawMower(helper,gear.helperRadius,true);
       this.drawMower(sim.player,gear.radius);
     }
     for(const p of this.particles){
@@ -141,7 +163,7 @@ export class Renderer {
     this.particles=this.particles.filter(p=>p.life>0);
     for(const p of this.labels){
       p.life-=dt;p.y-=25*dt;
-      ctx.save();ctx.globalAlpha=Math.min(1,Math.max(0,p.life*2.7));ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#253c28';ctx.strokeText('+'+p.value,p.x,p.y);ctx.fillStyle='#f9e3a1';ctx.fillText('+'+p.value,p.x,p.y);ctx.restore();
+      ctx.save();ctx.globalAlpha=Math.min(1,Math.max(0,p.life*2.7));ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#253c28';const label=(p.lucky?'✦ ':'')+'+'+p.value;ctx.strokeText(label,p.x,p.y);ctx.fillStyle=p.lucky?'#fff3a8':'#f9e3a1';ctx.fillText(label,p.x,p.y);ctx.restore();
     }
     this.labels=this.labels.filter(p=>p.life>0);
   }

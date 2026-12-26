@@ -26,3 +26,13 @@ dialog{background:#22372a;border:1px solid #58704f;color:var(--text);border-radi
 @media(max-width:770px){.layout{grid-template-columns:1fr}.shell{padding:14px}.topbar{margin-bottom:16px}.brand h1{font-size:26px}.brand-mark{width:42px;height:42px;font-size:27px}.brand p{font-size:8px;letter-spacing:1px}.save-status{font-size:10px}.summary{gap:7px;margin-bottom:12px}.stat{padding:10px;gap:6px}.stat-icon{display:none}.stat strong{font-size:23px}.stat small{display:none}.stat-label{font-size:10px}.game-panel,.workshop{padding:13px}.field-header h2,.workshop h2{font-size:21px}.workshop-head{margin-bottom:13px}.upgrade-list{display:grid;grid-template-columns:1fr 1fr}.field-footer{gap:10px;font-size:9px}.controls{display:none!important}.field-hint{font-size:10px;bottom:10px}.field-header .muted{font-size:11px}footer{gap:10px;line-height:1.4}}
 @media(max-width:380px){.upgrade-list{grid-template-columns:1fr}.header-actions{gap:6px}.save-status{max-width:70px}.reward{padding:6px 9px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Challenge fields and the expanded, categorized tool shed. */
+.upgrade-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:-5px 0 12px;border:1px solid var(--line);border-radius:11px;background:#17271e}
+.upgrade-tab{position:relative;padding:8px 4px;min-width:0;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.upgrade-tab.active{background:#40533b;color:#e5efcc}.upgrade-tab:hover:not(.active){background:#2c3d30}
+.upgrade-tab.affordable:not(.active)::after{content:'';position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.upgrade .level{min-width:0}.tool-summary #tool-details{font-size:11px;color:var(--muted);line-height:1.55}
+.challenge{color:var(--gold)!important}.challenge-field{border-color:#7f6c43}.challenge-field .reward{background:#51472f;border-color:#857044}
+.challenge-field .progress-track div{background:linear-gradient(90deg,#bd984b,#e5ce87)}
+.legend.dense{background:#b4a05b;border:1px solid #d5c085}
+.field-footer{flex-wrap:wrap}

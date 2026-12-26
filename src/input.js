@@ -1,4 +1,4 @@
-import { WORLD } from './config.js';
+import { WORLD } from './config.js?v=0.2.0';
 const keys = new Map([['w',[0,-1]],['arrowup',[0,-1]],['s',[0,1]],['arrowdown',[0,1]],['a',[-1,0]],['arrowleft',[-1,0]],['d',[1,0]],['arrowright',[1,0]]]);
 
 export class Input {

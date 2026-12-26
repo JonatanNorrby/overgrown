@@ -1,9 +1,9 @@
-import { load, persist, exportSave, parseSave } from './save.js';
-import { purchase, advanceField, newState } from './state.js';
-import { Renderer } from './render.js';
-import { Simulation } from './simulation.js';
-import { Input } from './input.js';
-import { UI } from './ui.js';
+import { load, persist, exportSave, parseSave } from './save.js?v=0.2.0';
+import { purchase, advanceField, newState } from './state.js?v=0.2.0';
+import { Renderer } from './render.js?v=0.2.0';
+import { Simulation } from './simulation.js?v=0.2.0';
+import { Input } from './input.js?v=0.2.0';
+import { UI } from './ui.js?v=0.2.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings');
@@ -19,7 +19,7 @@ const ui=new UI(state,id=>{
 });
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
-},()=>{changed();ui.refresh();save();input.clear();});
+},()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();});
 const input=new Input(canvas,()=>!settings.open&&!sim.finished);
 function changed(){dirty=true;uiDirty=true;}
 function save(force=false) {

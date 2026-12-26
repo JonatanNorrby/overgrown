@@ -1,4 +1,4 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js';
+import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.2.0';
 const {margin,cell} = WORLD;
 
 export function centerOf(index) {
@@ -34,4 +34,20 @@ export function seeded(seed) {
     t ^= t + Math.imul(t ^ t >>> 7,61|t);
     return ((t ^ t >>> 14) >>> 0)/4294967296;
   };
+}
+
+// Hashes and broad waves create repeatable clusters without storing a second
+// field grid. Both the renderer and simulation use this exact terrain profile.
+export function cellRandom(seed, index, salt=0) {
+  let n = (seed ^ Math.imul(index + 1, 0x9e3779b1) ^ Math.imul(salt+1, 0x85ebca77)) >>> 0;
+  n ^= n >>> 16; n = Math.imul(n, 0x7feb352d);
+  n ^= n >>> 15; n = Math.imul(n, 0x846ca68b);
+  return ((n ^ n >>> 16) >>> 0) / 4294967296;
+}
+
+export function densePatch(stage, seed, index) {
+  const col = index % COLS, row = Math.floor(index / COLS);
+  const phase = cellRandom(seed, 0, 8) * Math.PI * 2;
+  const wave = (Math.sin(col*.48 + row*.22 + phase) + Math.cos(row*.63 - col*.17 + phase*1.6) + 2) / 4;
+  return wave*.75 + cellRandom(seed,index,3)*.25 > stage.denseThreshold;
 }

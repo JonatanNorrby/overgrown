@@ -4,11 +4,11 @@ A cozy incremental mowing game. Reclaim overgrown fields, collect leaf coins, bu
 
 ## Play
 
-**[Play Overgrown in your browser](https://jonatannorrby.github.io/overgrown/)** — no downloads or installation needed once Pages deploys.
+**[Play Overgrown in your browser](https://jonatannorrby.github.io/overgrown/)** — no downloads or installation needed.
 
 Move your mouse over the field to steer your mower, use WASD / arrow keys, or touch and drag. Every patch pays leaf coins. Clearing 100% of a field awards a bonus and unlocks the next one.
 
-Upgrades increase cutting radius, speed, coin yield, or autonomous helpers. The game autosaves to browser localStorage every three seconds, when upgrading/completing a field, and when leaving the page. The settings menu includes save export/import and a full reset. Offline earnings are not implemented.
+Every fifth field is a challenge field with denser, tougher grass and boosted rewards. Thick patches require sustained contact or several passes, pay double their normal value, and retain partial cutting progress. Upgrades are grouped into three categories: mower (width, speed, blade power), earnings (coin yield, completion bonuses, lucky triple-coin patches), and crew (autonomous mowers, buddy motors, buddy decks). The game autosaves to browser localStorage every three seconds, when upgrading/completing a field, and when leaving the page. The settings menu includes save export/import and a full reset. Offline earnings are not implemented.
 
 ## Run locally
 
@@ -46,4 +46,4 @@ In the repository, open **Settings → Pages**, choose **Deploy from a branch**,
 - `assets/`: reserved for future generated graphics and audio; currently the field art and sprites are drawn procedurally for crisp rendering and immediate visual feedback.
 - `tests/`: dependency-free tests of the core gameplay and save systems.
 
-To add a field, append to FIELDS in config.js. To add an upgrade, extend UPGRADES and equipment() and consume the new value in simulation.js. Save migration / additional validation will be needed if the field dimensions or serialized schema change. Keep gameplay independent of rendering and DOM to preserve testability.
+To add a field, append to FIELDS in config.js. To add an upgrade, extend UPGRADES and equipment() and consume the new value in simulation.js. Save migration / additional validation will be needed if the field dimensions or serialized schema change. Version 0.1 saves migrate automatically to version 0.2 with new upgrades at level zero. For releases, keep the version in config.js, package.json, index.html and import URL query strings in sync so Pages caches cannot mix module versions. Keep gameplay independent of rendering and DOM to preserve testability.

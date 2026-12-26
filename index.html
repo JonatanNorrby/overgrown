@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=0.2.0">
 </head>
 <body>
   <div class="shell">
@@ -24,26 +24,27 @@
         <article class="stat"><div class="stat-icon">✧</div><div><span class="stat-label">Fields restored</span><strong id="fields">0</strong><small>Take back the green</small></div></article>
       </section>
       <div class="layout">
-        <section class="game-panel" aria-label="Mowing field">
+        <section class="game-panel" id="game-panel" aria-label="Mowing field">
           <div class="field-header"><div><p class="eyebrow" id="field-number">FIELD 01</p><h2 id="field-name">The backyard</h2><p id="field-description" class="muted">A little overgrown. Nothing you can't handle.</p></div><div class="reward"><span>Clear bonus</span><strong id="bonus">+100</strong></div></div>
           <div class="progress-label"><span>Field restored</span><strong id="progress-value">0%</strong></div>
           <div class="progress-track" role="progressbar" aria-label="Field cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track"><div id="progress-fill"></div></div>
           <div class="canvas-wrap">
             <canvas id="field" width="960" height="600" tabindex="0" aria-label="Mowing field. Move your mouse or use WASD and arrow keys to mow grass. Touch and drag on mobile."></canvas>
-            <div class="field-hint" id="field-hint"><span class="hint-dot"></span> Move over the grass to mow</div>
+            <div class="field-hint" id="field-hint"><span class="hint-dot"></span><span id="hint-text">Move over the grass to mow</span></div>
             <div class="completion" id="completion" hidden>
               <div class="completion-card"><div class="completion-icon">✿</div><h2>Beautifully done.</h2><p id="completion-text">Field restored!</p><button id="next-field" class="primary">Next field <span>→</span></button></div>
             </div>
           </div>
-          <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend cut"></span> Mown lawn</span><span class="controls">Mouse / WASD / touch</span></div>
+          <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span id="dense-legend" hidden><span class="legend dense"></span> Thick grass</span><span><span class="legend cut"></span> Mown lawn</span><span class="controls">Mouse / WASD / touch</span></div>
         </section>
         <aside class="workshop" aria-label="Equipment upgrades">
           <div class="workshop-head"><p class="eyebrow">YOUR EQUIPMENT</p><h2>Tool shed</h2><p class="muted">A better cut, every time.</p></div>
+          <div id="upgrade-tabs" class="upgrade-tabs" role="group" aria-label="Upgrade categories"></div>
           <div id="upgrades" class="upgrade-list"></div>
-          <div class="tool-summary"><span>Current equipment</span><strong id="tool-name">Hand mower</strong><div id="tool-stats"></div></div>
+          <div class="tool-summary"><span>Current equipment</span><strong id="tool-name">Hand mower</strong><div id="tool-stats"></div><div id="tool-details"></div></div>
         </aside>
       </div>
-      <footer><span>OVERGROWN · PROTOTYPE v<span id="version">0.1.0</span></span><span>Progress saves automatically on this device.</span></footer>
+      <footer><span>OVERGROWN · PROTOTYPE v<span id="version">0.2.0</span></span><span>Progress saves automatically on this device.</span></footer>
     </main>
   </div>
   <dialog id="settings">
@@ -58,6 +59,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=0.2.0"></script>
 </body>
 </html>

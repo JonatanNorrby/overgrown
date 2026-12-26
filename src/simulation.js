@@ -1,6 +1,6 @@
-import { WORLD, equipment } from './config.js';
-import { cellsInRadius, centerOf, nearestUncut } from './field.js';
-import { cutCells, claimField } from './state.js';
+import { WORLD, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.2.0';
+import { cellsInRadius, centerOf, nearestUncut, densePatch } from './field.js?v=0.2.0';
+import { cutCells, claimField } from './state.js?v=0.2.0';
 
 function mover(x,y) { return {x,y,angle:-Math.PI/2,target:-1}; }
 function move(actor,target,speed,dt){
@@ -13,21 +13,33 @@ function move(actor,target,speed,dt){
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
 export class Simulation {
-  constructor(state, onCut, onComplete) {
-    this.state=state; this.onCut=onCut; this.onComplete=onComplete;
+  constructor(state, onCut, onComplete, onWork=()=>{}) {
+    this.state=state; this.onCut=onCut; this.onComplete=onComplete; this.onWork=onWork;
     this.reset();
   }
   reset() {
     this.player=mover(WORLD.width/2,WORLD.height/2);
     this.helpers=[];
     this.finished=this.state.bonusClaimed;
-    this.helperClock=0;
+    this.stage=fieldConfig(this.state.fieldIndex);
+    this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(this.stage,this.state.seed,i));
   }
-  cut(actor,radius){
+  cut(actor,radius,dt,bladePower){
     const indices=cellsInRadius(actor.x,actor.y,radius).filter(i=>!this.state.cut[i]);
     if(!indices.length)return;
-    const result=cutCells(this.state,indices);
-    this.onCut(indices,result,actor);
+    const complete=[], partial=[];
+    for(const i of indices){
+      if(!this.dense[i]){complete.push(i);continue;}
+      // Contact is measured in seconds, not frames. Several passes accumulate.
+      const progress=this.state.work[i]+dt*bladePower/this.stage.denseTime;
+      if(progress>=1){complete.push(i);continue;}
+      this.state.work[i]=progress;partial.push(i);
+    }
+    if(partial.length)this.onWork(partial);
+    if(complete.length){
+      const result=cutCells(this.state,complete);
+      this.onCut(complete,result,actor);
+    }
   }
   step(dt,input){
     if(this.finished)return;
@@ -37,7 +49,7 @@ export class Simulation {
     if(target){
       const bounded={x:clamp(target.x,WORLD.margin,WORLD.width-WORLD.margin),y:clamp(target.y,WORLD.margin,WORLD.height-WORLD.margin)};
       move(this.player,bounded,gear.speed,dt);
-      this.cut(this.player,gear.radius);
+      this.cut(this.player,gear.radius,dt,gear.bladePower);
     }
     while(this.helpers.length<gear.helpers){
       const i=this.helpers.length;
@@ -47,11 +59,13 @@ export class Simulation {
     for(const helper of this.helpers){
       if(helper.target<0||this.state.cut[helper.target]||reserved.has(helper.target)){
         helper.target=nearestUncut(this.state.cut,helper.x,helper.y,reserved);
+        // More buddies than remaining patches can assist on an occupied patch.
+        if(helper.target<0)helper.target=nearestUncut(this.state.cut,helper.x,helper.y);
       }
       if(helper.target<0)continue;
       reserved.add(helper.target);
-      move(helper,centerOf(helper.target),125+gear.speed*.14,dt);
-      this.cut(helper,Math.max(20,gear.radius*.66));
+      move(helper,centerOf(helper.target),gear.helperSpeed,dt);
+      this.cut(helper,gear.helperRadius,dt,gear.bladePower);
     }
     if(claimField(this.state)){
       this.finished=true;this.onComplete();

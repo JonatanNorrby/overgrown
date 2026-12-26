@@ -1,4 +1,4 @@
-import {parts} from './parts.js?v=0.8.0'
+import {parts} from './parts.js?v=0.9.0'
 const tau=Math.PI*2
 export function sprite(c,id,x,y,size,angle=0,time=0){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/16,size/16)
@@ -17,6 +17,13 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   box(4,4,8,8,ink);box(5,5,6,6,color);box(7,7,2,2,ink)
   if(id==='brace'||id==='extension')for(const j of [1,12])box(1,j,14,3,metal)
   if(id==='slide'){box(7,0,2,5,gold);box(5,2,6,2,gold)}
+ }else if(id==='sickle'){
+  body('#508465');box(0,4,16,5,ink);box(1,5,14,2,gold)
+  for(let i=1;i<16;i+=3){box(i,1,2,4,ink);box(i,1,1,4,light)}
+ }else if(id==='flail'){
+  body('#b65539');c.save();c.rotate(time*8)
+  for(let i=0;i<6;i++){box(6,0,4,7,ink);box(7,1,2,5,metal);box(6,0,4,2,gold);c.rotate(Math.PI/3)}
+  c.restore();box(6,6,4,4,ink);box(7,7,2,2,light)
  }else if(id==='blade'||id==='joint'||id==='cool'){body(id==='cool'?cyan:'#536960');rotor()}
  else if(['fire','frost','laser','oil','launcher','saw','boom','vac'].includes(id)){
   body(metal);box(4,0,8,10,ink);box(5,0,6,8,color);box(4,2,8,2,ink);box(6,4,1,4,light)

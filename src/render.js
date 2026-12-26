@@ -1,7 +1,7 @@
-import {bounds} from './lawn.js?v=0.8.0'
-import { machineArt,effect,sprite } from './art.js?v=0.8.0';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,lawnStyle } from './config.js?v=0.8.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.8.0';
+import {bounds} from './lawn.js?v=0.9.0'
+import { machineArt,effect,sprite } from './art.js?v=0.9.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.9.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.9.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -19,9 +19,8 @@ export class Renderer {
   rebuild(){
     this.particles=[];this.labels=[];
     this.box=bounds(this.state.land);this.drawGround();this.drawGrass();
-    const map=this.mapLayer.getContext('2d');map.fillStyle='#426730';map.fillRect(0,0,COLS,ROWS);map.fillStyle='#b9cc83';
     this.falling=new Set()
-    for(let i=0;i<TOTAL_CELLS;i++)if(this.state.cut[i]){
+    for(let i=0;i<TOTAL_CELLS;i++){
       this.mark(i)
       if(this.state.loose[i])this.pile(this.grass.getContext('2d'),i)
     }
@@ -96,10 +95,8 @@ export class Renderer {
     ctx.restore()
   }
   grow(ids){
-    const map=this.mapLayer.getContext('2d')
-    map.fillStyle='#426730'
     for(const i of ids){
-      this.paintGrassCell(i);map.fillRect(i%COLS,Math.floor(i/COLS),1,1)
+      this.paintGrassCell(i);this.mark(i)
       if(!this.state.settings.effects||this.particles.length>340)continue
       const p=centerOf(i)
       for(let j=-1;j<2;j++)this.particles.push({...p,vx:j*22,vy:-52,life:.48,size:5,angle:0,spin:3,color:'#daff80'})
@@ -118,25 +115,34 @@ export class Renderer {
     ctx.clearRect(x,y,S,S);
     if(this.state.cut[i])return;
     const rand=seeded(Math.floor(cellRandom(this.state.seed,i,4)*0x7fffffff));
-    const thick=this.dense[i],trim=Math.min(2,Math.floor(this.state.work[i]*3));
+    const zone=terrain(i),bramble=zone===tiers[2],thick=zone.seconds>0,heavy=this.dense[i],trim=Math.min(2,Math.floor(this.state.work[i]*3));
     this.trim[i]=trim;
     const palette=this.stage.palette;
     const patch=(Math.sin(x*.024+Math.cos(y*.02)*2)+Math.cos(y*.032+x*.012))*0.5;
     ctx.save();ctx.beginPath();ctx.rect(x,y,S,S);ctx.clip();
-    ctx.fillStyle=thick?['#394c2b','#58633b','#758b48'][trim]:palette[patch>.2?1:0];
+    const base=bramble?['#3a273a','#644151','#936363']:['#4d5426','#757735','#aca453']
+    const colors=bramble?['#482d42','#71344a','#9d4c50','#c86755','#e69367']:['#535c25','#798436','#ada046','#d6b652','#f2d383']
+    ctx.fillStyle=thick?base[trim]:palette[patch>.2?1:0];
     ctx.fillRect(x,y,S,S);
-    const blades=thick?28-trim*7:20;
+    const blades=thick?(heavy?33:22)-trim*7:20;
     for(let j=0;j<blades;j++){
       const bx=x+rand()*S,by=y+rand()*S;
       const bl=(thick?8+rand()*12:5+rand()*9)*(1-trim*.28),lean=(rand()-.5)*(thick?10:8);
-      ctx.fillStyle=(thick?['#40512d','#5f7133','#8b9b48','#b4a05b','#d5ba72']:['#315b35',palette[0],palette[1],palette[2],'#a2bf69'])[Math.floor(rand()*5)];
+      ctx.fillStyle=(thick?colors:['#315b35',palette[0],palette[1],palette[2],'#a2bf69'])[Math.floor(rand()*5)];
       ctx.beginPath();ctx.moveTo(bx-1.6,by+2);ctx.quadraticCurveTo(bx-2,by-bl*.55,bx+lean,by-bl);ctx.quadraticCurveTo(bx+1,by-bl*.35,bx+1.4,by+2);ctx.fill();
     }
-    if(thick && trim<2 && rand()<.62){
+    if(bramble&&trim<2){
+      for(let j=0;j<(heavy?3:1);j++){
+        const a=p.x+rand()*12-6,b=p.y+rand()*10-5
+        line(ctx,a-6,b+4,a+5,b-4,'#45243b',2.4)
+        line(ctx,a,b,a-2,b-4,'#ffd3a0',1.6)
+        line(ctx,a+3,b-2,a+6,b+1,'#e99872',1.4)
+      }
+    }else if(thick && trim<2 && (heavy||rand()<.48)){
       // Ochre seed heads make the dense patches readable even at small sizes.
       const fx=p.x+(rand()-.5)*8,fy=p.y+(rand()-.5)*8;
       line(ctx,fx,fy+4,fx+1,fy-5,'#ada66d',1.2);
-      ellipse(ctx,fx+1,fy-5,1.3,2.4,'#e1c888');
+      ellipse(ctx,fx+1,fy-5,1.6,3.8,heavy?'#fff3b7':'#deb653');
     }else if(!thick && rand()<.115){
       const fx=p.x+(rand()-.5)*8,fy=p.y+(rand()-.5)*8;
       line(ctx,fx,fy+3,fx+1,fy-3,'#aac182',1.3);
@@ -159,7 +165,7 @@ export class Renderer {
     }
   }
   cut(indices,result,actor){
-    const grass=this.grass.getContext('2d'),map=this.mapLayer.getContext('2d');map.fillStyle='#b9cc83';
+    const grass=this.grass.getContext('2d')
     for(const i of indices){
       const p=centerOf(i);grass.clearRect(p.x-S/2,p.y-S/2,S,S);this.mark(i);this.falling.add(i);
       if(!this.state.settings.effects || this.particles.length>=350)continue;
@@ -171,16 +177,26 @@ export class Renderer {
   }
   mark(i){
     const map=this.mapLayer.getContext('2d')
-    map.fillStyle=this.state.loose[i]?'#ffad38':'#b9cc83'
+    map.fillStyle=!this.state.cut[i]?['#426730','#ac923f','#97485b'][tiers.indexOf(terrain(i))]:this.state.loose[i]?'#cbf768':'#b9cc83'
     map.fillRect(i%COLS,Math.floor(i/COLS),1,1)
   }
   pile(ctx,i,h=0){
-    const p=centerOf(i),x=p.x+(i%5)-2,y=p.y+(i%3)-1
-    ctx.fillStyle='#32401d66';ctx.fillRect(x-6,y+2,13,4)
-    ctx.fillStyle='#494920';ctx.fillRect(x-6,y-h,12,4);ctx.fillRect(x-4,y-h-3,8,4)
-    ctx.fillStyle=goldenClover(this.state.seed,i)?'#ffcd37':'#e5ad46'
-    ctx.fillRect(x-5,y-h,10,2);ctx.fillRect(x-3,y-h-3,5,3)
-    ctx.fillStyle='#fff3a0';ctx.fillRect(x-2,y-h-4,3,2);ctx.fillRect(x+2,y-h-1,2,2)
+    // Paint short, overlapping cut stems inside the cell so pickup clears every pixel.
+    const {x,y}=centerOf(i),rand=seeded(1+Math.floor(cellRandom(this.state.seed,i,19)*2147483647))
+    const gold=goldenClover(this.state.seed,i)
+    const shades=gold?['#8e5a1f','#edaa32','#ffda53','#fff3ac']:['#235331','#448328','#87c737','#d5f86c']
+    ctx.save();ctx.translate(x,y)
+    ctx.beginPath();ctx.rect(-9,-9-h,18,18+h);ctx.clip()
+    ellipse(ctx,0,3,7,3.5,'#233d2466')
+    ctx.translate(0,-h);ctx.rotate((rand()-.5)*1.25)
+    ellipse(ctx,0,1,7,3.6,'#233b25')
+    for(let k=0;k<13;k++){
+      const dx=rand()*6-3,dy=3-k*.49,span=3+rand()*3
+      const slope=rand()*4-2
+      line(ctx,dx-span,dy+slope,dx+span,dy-slope,shades[Math.floor(k/4)],1.9)
+      if(k%3===0)line(ctx,dx,dy,dx+span,dy-3,shades[3],1.2)
+    }
+    ctx.restore()
   }
   harvest(ids,paid){
     const grass=this.grass.getContext('2d')
@@ -278,7 +294,7 @@ export class Renderer {
     round(ctx,DEPOT.x*sx-4,DEPOT.y*sy-3,8,6,1,'#ffde61')
     if(this.state.looseCount<=80&&this.state.looseCount){
       for(let i=0;i<TOTAL_CELLS;i++)if(this.state.loose[i]){
-        const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,'#fb8029')
+        const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,'#e2ff86')
       }
     }
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');

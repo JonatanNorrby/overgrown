@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.8.0">
+  <link rel="stylesheet" href="./style.css?v=0.9.0">
 </head>
 <body>
   <div class="shell">
@@ -29,8 +29,7 @@
         <div id="harvest">
           <div class="cargo"><strong id="bin"></strong><span id="pending"></span></div>
           <div class="bin-track"><div id="bin-fill"></div></div>
-          <button hidden id="sweep" type="button">Sweep remaining</button>
-          <button id="return" type="button">Return to hut · E</button>
+          <div id="guide">Drive over clippings to collect</div>
         </div>
         <div class="map-overlay" aria-label="Minimap showing cleared grass and your position"><canvas id="minimap" width="225" height="137" aria-hidden="true"></canvas></div>
         <div class="ability-bar" aria-label="Mower abilities"><button id="flame-button" class="ability-button flame-button" type="button" hidden>♨ Flamethrower · Q</button><span id="overdrive-indicator"></span></div>
@@ -40,9 +39,9 @@
       </section>
     </main>
     <footer class="statusbar">
-      <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#ffad38"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Thick grass</span><span><span class="legend cut"></span> Mown lawn</span></div>
+      <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#cbf768"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Reeds / brambles</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.8.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.9.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="shop" aria-label="Workshop">
@@ -73,6 +72,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.8.0"></script>
+  <script type="module" src="./src/main.js?v=0.9.0"></script>
 </body>
 </html>

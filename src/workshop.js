@@ -1,6 +1,6 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.8.0'
-import {sprite,machineArt} from './art.js?v=0.8.0'
-import {prestigeStars,newState} from './state.js?v=0.8.0'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.9.0'
+import {sprite,machineArt} from './art.js?v=0.9.0'
+import {prestigeStars,newState} from './state.js?v=0.9.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -156,7 +156,8 @@ export class Workshop{
     el('button',name+' · '+(owned?'Researched':cost+' ★'),c,()=>{g.stars-=cost;g.tech.push(id);this.last=null;this.commit();this.render()}).disabled=owned||g.stars<cost
    }
   }else{
-   if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
+   if(this.tab==='Tools')note('First expansion in each direction brings reeds. Fit a sickle bar. The second brings brambles. Try a flail or combine frost and a chainsaw.')
+   else if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
    else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
@@ -179,7 +180,7 @@ export class Workshop{
    ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
   }
   if($('coverage').checked)for(const t of b.tree){
-   const radius=({core:this.index?unit:25,blade:unit*.75,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:108,rake:48,chute:35,frost:115,oil:115})[t.id]
+   const radius=({core:this.index?unit:25,blade:unit*.75,sickle:26,flail:23,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:108,rake:48,chute:35,frost:115,oil:115})[t.id]
    if(!radius)continue
    const w=({fire:.38+.1*(t.net?.ratio||0),laser:.06,saw:.25,boom:.09,launcher:.05,frost:.65,oil:.65})[t.id]
    ctx.beginPath();if(w)ctx.moveTo(t.wx,t.wy)

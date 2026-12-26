@@ -1,5 +1,5 @@
 // All balance values and progression content live here.
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 export const WORLD = Object.freeze({ width: 2760, height: 1680, margin: 30, cell: 18 });
 export const COLS = Math.floor((WORLD.width - WORLD.margin * 2) / WORLD.cell);
 export const ROWS = Math.floor((WORLD.height - WORLD.margin * 2) / WORLD.cell);
@@ -21,12 +21,17 @@ export const LEGACY_UPGRADES = {
   helper: [1100,3,6], helperSpeed: [850,2.35,10], helperWidth: [920,2.4,10],
 };
 
-export const lawnStyle={palette:['#446c35','#557d39','#6b9148','#a6c76d'],denseTime:.22}
+export const lawnStyle={palette:['#446c35','#557d39','#6b9148','#a6c76d']}
+export const tiers=[
+ {name:'Lawn',value:1,denseThreshold:2,seconds:0},
+ {name:'Reeds',value:2,denseThreshold:.72,seconds:.42},
+ {name:'Brambles',value:5,denseThreshold:.61,seconds:1.55}
+]
 export function terrain(i){
  const dx=Math.abs(i%COLS+.5-COLS/2),dy=Math.abs(Math.floor(i/COLS)+.5-ROWS/2)
- if(dx>50||dy>30)return {value:3,denseThreshold:.65}
- if(dx>25||dy>15)return {value:2,denseThreshold:.8}
- return {value:1,denseThreshold:2}
+ if(dx>50||dy>30)return tiers[2]
+ if(dx>25||dy>15)return tiers[1]
+ return tiers[0]
 }
 // Reconstruct v0.7 clipping prices only during import.
 export function legacyStage(index){

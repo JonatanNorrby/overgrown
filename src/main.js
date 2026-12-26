@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.8.0'
-import {atDepot} from './config.js?v=0.8.0'
-import {Workshop} from './workshop.js?v=0.8.0'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.8.0';
-import { newState } from './state.js?v=0.8.0';
-import { Renderer } from './render.js?v=0.8.0';
-import { Simulation } from './simulation.js?v=0.8.0';
-import { Input } from './input.js?v=0.8.0';
-import { UI } from './ui.js?v=0.8.0';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.8.0';
+import {edgeOffers,expand} from './lawn.js?v=0.9.0'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.9.0'
+import {Workshop} from './workshop.js?v=0.9.0'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.9.0';
+import { newState } from './state.js?v=0.9.0';
+import { Renderer } from './render.js?v=0.9.0';
+import { Simulation } from './simulation.js?v=0.9.0';
+import { Input } from './input.js?v=0.9.0';
+import { UI } from './ui.js?v=0.9.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.9.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -25,17 +25,6 @@ const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
 },ids=>{renderer.grow(ids);changed()},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;},(ids,paid)=>{renderer.harvest(ids,paid);changed()});
 const input=new Input(canvas,()=>!modalOpen(),()=>edgeOffers(state).length>0);
-function returnTrip(){
-  if(modalOpen()||atDepot(sim.player))return
-  input.clear();sim.sweeping=false;sim.returning=!sim.returning;canvas.focus({preventScroll:true})
-}
-$('return').onclick=returnTrip
-$('sweep').onclick=()=>{
-  input.clear();sim.returning=false;sim.sweeping=!sim.sweeping;canvas.focus({preventScroll:true})
-}
-window.addEventListener('keydown',e=>{
-  if(e.key.toLowerCase()==='e'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)returnTrip()
-})
 let landKey=''
 function updateOffers(){
   const offers=edgeOffers(state)
@@ -50,7 +39,7 @@ function updateOffers(){
   for(const o of offers){
     const button=document.createElement('button')
     button.disabled=state.coins<o.cost
-    button.textContent='Expand '+o.name+' · +'+o.area+' tiles · ✦ '+o.cost
+    button.textContent='Expand '+o.name+' · '+tiers[state.land[o.i]+1].name+' · +'+o.area+' tiles · ✦ '+o.cost
     button.onclick=()=>{
       if(!expand(state,o.i))return
       input.clear();sim.resize();renderer.rebuild();changed();ui.refresh();save();updateOffers();canvas.focus({preventScroll:true})
@@ -66,11 +55,11 @@ function updateCargo(){
   $('bin').textContent=(full?'FULL ':'Bin ')+n+'/'+sim.limit
   $('pending').textContent='✦ '+state.pending.toLocaleString()+' to sell'
   $('bin-fill').style.width=Math.min(100,n/sim.limit*100)+'%'
-  $('return').disabled=home
-  $('return').textContent=home?'At hut · Auto-unload':sim.returning?'Cancel return · E':'⌂ Return to hut · E'
-
-  $('sweep').hidden=!state.looseCount||full
-  $('sweep').textContent=(sim.sweeping?'Stop sweep':'Sweep piles')+' · '+state.looseCount
+  const p=sim.player,angle=Math.atan2(DEPOT.y-p.y,DEPOT.x-p.x)
+  const arrow='→↘↓↙←↖↑↗'[(Math.round(angle*4/Math.PI)+8)%8]
+  const cell=Math.min(sim.box.b-1,Math.floor((p.y-WORLD.margin)/WORLD.cell))*COLS+Math.min(sim.box.r-1,Math.floor((p.x-WORLD.margin)/WORLD.cell))
+  const zone=terrain(cell)
+  $('guide').textContent=home?'At hut · Loads sold here':full?arrow+' Bin full · Drive to hut':arrow+' Hut · '+state.looseCount+' loose · '+zone.name
   $('field-description').textContent='Drive to a fence to buy land · '+state.sold.toLocaleString()+' sold'
 }
 mountViewport($('game-stage'),$('game-panel'),canvas,()=>input.clear());

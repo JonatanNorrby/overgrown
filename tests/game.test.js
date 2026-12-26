@@ -107,14 +107,14 @@ test('old workshop stays intact with no retroactive grass debt',()=>{
 })
 test('bin bonuses require adjacent balers and never stack per hopper',()=>{
  const s=rich();refit(s,0,rig(tile('bin',0,1),tile('press',0,2),tile('press',1,1),tile('bin',-1,0)),true)
- assert.equal(binSize(s.garage),1700)
+ assert.equal(binSize(s.garage),180)
 })
 test('fresh cuts land, a second pass gathers, return pays on arrival',()=>{
  const s=newState(),a=sim(s)
  advance(a,25,{direction:()=>({x:1,y:0})});assert.ok(s.looseCount>25)
  advance(a,25,{direction:()=>({x:-1,y:0})});assert.ok(s.cargo.length>25)
- a.returning=true;advance(a,3);assert.equal(s.coins,0)
- advance(a,110);assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
+ advance(a,30);assert.equal(s.coins,0);assert.deepEqual(s.player,{x:1380,y:980})
+ advance(a,10,{direction:()=>({x:0,y:-1})});assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
 })
 test('vacuum gathers distant clippings without cutting',()=>{
  const s=rich();refit(s,0,rig(tile('vac',1,0)),true)
@@ -153,5 +153,37 @@ test('prestige credits sales and previous fields',()=>{
 test('land rings increase clipping prices and offer dense grass',()=>{
  assert.equal(terrain(4551).value,1)
  assert.equal(terrain(3051).value,2)
- assert.equal(terrain(0).value,3)
+ assert.equal(terrain(0).value,5)
+})
+test('smaller bins preserve old overflow until manually delivered',()=>{
+ const s=newState()
+ assert.equal(binSize(s.garage),60)
+ s.cargo=Array(500).fill(1)
+ const n=hydrateState(s),a=sim(n)
+ cutCells(n,[4551]);assert.equal(collect(n,4551,a.limit),false)
+ advance(a,70);assert.equal(n.pending,500);assert.equal(n.coins,0)
+ advance(a,10,{direction:()=>({x:0,y:-1})})
+ assert.equal(n.pending,0);assert.equal(n.coins,500)
+})
+test('outward progression is independent on each side and specialist tools cut faster',()=>{
+ const s=rich()
+ const positions=[[4550,4400,2150],[6849,6850,6875],[8900,9050,11300],[6800,6799,6774]]
+ for(const [side,ids] of positions.entries()){
+   for(let depth=1;depth<=2;depth++){
+    const box=bounds(s.land)
+    s.player=[{x:1380,y:box.top},{x:box.right,y:840},{x:1380,y:box.bottom},{x:box.left,y:840}][side]
+    assert.equal(s.cut[ids[depth]],1)
+    assert.ok(expand(s,side))
+    assert.equal(s.cut[ids[depth]],0)
+   }
+   assert.deepEqual(ids.map(i=>terrain(i).name),['Lawn','Reeds','Brambles'])
+ }
+ const a=sim(s)
+ for(const [,reeds,brambles] of positions){
+   a.contact([reeds,brambles],a.player,.2)
+   assert.ok(s.work[brambles]<s.work[reeds]&&s.work[reeds]<1)
+   a.contact([reeds],a.player,.15,'sickle')
+   a.contact([brambles],a.player,.22,'flail')
+   assert.ok(s.cut[reeds]&&s.cut[brambles])
+ }
 })

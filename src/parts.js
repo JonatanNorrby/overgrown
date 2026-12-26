@@ -19,21 +19,23 @@ group('Harvest',[
  ['water','Irrigator',850,2,1,'Double each adjacent planter’s output. One irrigator can serve several planters.'],
  ['seed','Seed hopper',1250,3,0,'Add 3 patches per second to every adjacent planter, before irrigation.'],
  ['rake','Grass rake',220,1,0,'Sweep loose clippings within 48 units of this tile. Try mounting it behind the mower.'],
- ['bin','Grass hopper',450,3,0,'Add 400 spaces to the shared bin, even on a helper.'],
+ ['bin','Grass hopper',450,3,0,'Add 40 spaces to the shared bin, even on a helper.'],
  ['vac','Vacuum',1650,3,2,'Suction collects loose clippings within 108 units. Works anywhere on the frame.'],
  ['press','Baler',2100,4,0,'Doubles the extra space of each adjacent hopper. One baler per hopper is enough.'],
  ['chute','Catcher chute',900,2,0,'Bag fresh cuts immediately within 35 units, before they land. Mount beside a blade.']
 ])
 export function binSize(g){
- let size=({starter:500,industrial:1000,tractor:1800})[g.fleet[0].type]
+ let size=({starter:60,industrial:120,tractor:220})[g.fleet[0].type]
  for(const m of g.fleet)for(const t of m.tiles)if(t.id==='bin')
-  size+=m.tiles.some(v=>v.id==='press'&&near(t,v))?800:400
+  size+=m.tiles.some(v=>v.id==='press'&&near(t,v))?80:40
  return size
 }
 group('Tools',[
  ['blade','Rotary blade',550,3,2,'Spinning cutter. Mount on an arm for more reach.'],
+ ['sickle','Sickle bar',680,2,2,'Wide cutter. 5× cutting strength on reeds, 2× on brambles.'],
+ ['flail','Flail mower',2300,6,4,'Heavy rotating teeth. 12× cutting strength on brambles, 4× on reeds.'],
  ['fire','Flamethrower',3300,4,1,'Q fires a cone. Connect a tank directly or through pipes.'],
- ['saw','Chainsaw',1900,4,3,'Narrow forward cut. Triple contact on thick grass.'],
+ ['saw','Chainsaw',1900,4,3,'Narrow forward cut. Triple strength on reeds and brambles.'],
  ['laser','Laser',5400,4,6,'Long precision beam. High heat.'],
  ['boom','Boomerang',4200,3,3,'Launch a returning blade every 4 seconds.'],
  ['coil','Tesla coil',6800,5,6,'Arc between nearby tufts every 3 seconds.'],

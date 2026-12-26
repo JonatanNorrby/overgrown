@@ -1,10 +1,10 @@
-import { load, persist, exportSave, parseSave } from './save.js?v=0.3.0';
-import { purchase, advanceField, newState } from './state.js?v=0.3.0';
-import { Renderer } from './render.js?v=0.3.0';
-import { Simulation } from './simulation.js?v=0.3.0';
-import { Input } from './input.js?v=0.3.0';
-import { UI } from './ui.js?v=0.3.0';
-import { mountViewport } from './viewport.js?v=0.3.0';
+import { load, persist, exportSave, parseSave } from './save.js?v=0.4.0';
+import { purchase, advanceField, newState } from './state.js?v=0.4.0';
+import { Renderer } from './render.js?v=0.4.0';
+import { Simulation } from './simulation.js?v=0.4.0';
+import { Input } from './input.js?v=0.4.0';
+import { UI } from './ui.js?v=0.4.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.4.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -15,13 +15,13 @@ const loaded=load(storage);
 let state=loaded.state;
 let dirty=!loaded.error, uiDirty=true;
 let saveBlocked=!!loaded.error;
-const renderer=new Renderer(canvas,state);
+const renderer=new Renderer(canvas,state,$('minimap'));
 const ui=new UI(state,id=>{
   if(purchase(state,id)){changed();ui.refresh();save();}
 });
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
-},()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();});
+},()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;});
 const input=new Input(canvas,()=>!modalOpen()&&!sim.finished);
 mountViewport($('game-stage'),$('game-panel'),canvas,()=>input.clear());
 function changed(){dirty=true;uiDirty=true;}
@@ -35,7 +35,7 @@ function replaceState(next){
   state=next;renderer.state=state;sim.state=state;ui.state=state;
   renderer.rebuild();sim.reset();input.clear();
   $('effects-toggle').checked=state.settings.effects;
-  changed();ui.refresh();save(true);
+  changed();ui.refresh();return save(true);
 }
 $('next-field').addEventListener('click',()=>{
   if(advanceField(state)){renderer.rebuild();sim.reset();input.clear();changed();ui.refresh();save();canvas.focus({preventScroll:true});}
@@ -67,7 +67,7 @@ window.addEventListener('keydown',e=>{
   if(!settings.open){e.preventDefault();toggleUpgrades();}
 });
 $('settings-toggle').addEventListener('click',()=>{input.clear();settings.showModal();});
-settings.addEventListener('close',focusGame);
+settings.addEventListener('close',()=>{hideReset();focusGame();});
 const fullscreen=$('fullscreen-toggle');
 fullscreen.hidden=!document.fullscreenEnabled||typeof document.documentElement.requestFullscreen!=='function';
 function refreshFullscreen(){
@@ -104,9 +104,18 @@ $('import-save').addEventListener('change',async e=>{
   } catch(error){$('settings-status').textContent='Could not import: '+error.message;}
   e.target.value='';
 });
+function hideReset(){
+  $('reset-confirm').hidden=true;$('reset-save').hidden=false;
+}
 $('reset-save').addEventListener('click',()=>{
-  if(confirm('Reset all Overgrown progress on this device? This cannot be undone.')){replaceState(newState());$('settings-status').textContent='Progress reset.';}
+  $('reset-save').hidden=true;$('reset-confirm').hidden=false;$('cancel-reset').focus();
 });
+$('cancel-reset').addEventListener('click',()=>{hideReset();$('reset-save').focus();});
+$('confirm-reset').addEventListener('click',()=>{
+  const saved=replaceState(newState());hideReset();$('settings-status').textContent=!saved?'Progress reset in memory; local save unavailable.':'Progress reset. Field 1 is ready.';
+  $('reset-save').focus();
+});
+$('sweep-button').addEventListener('click',()=>{if(!modalOpen()&&!sim.finished){input.sweep=true;canvas.focus({preventScroll:true});}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){input.clear();if(dirty)save();}});
 window.addEventListener('pagehide',()=>{if(dirty)save();});
 setInterval(()=>{if(dirty)save();},3000);
@@ -114,8 +123,15 @@ ui.refresh();if(loaded.error)ui.saveStatus(false,true);else save();
 let previous=performance.now(),uiClock=0;
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);previous=now;
-  if(!modalOpen()&&!document.hidden)sim.step(dt,input);
-  renderer.frame(sim,dt);
+  const before=cameraFor(sim.player,canvas.width,canvas.height);
+  if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),sweep:input.consumeSweep()});
+  const camera=cameraFor(sim.player,canvas.width,canvas.height);
+  renderer.frame(sim,dt,camera);
+  const sweep=$('sweep-button');
+  if(!sweep.hidden){
+    const wait=Math.ceil(sim.sweepCooldown);sweep.disabled=wait>0;
+    sweep.textContent=wait?'Sweep · '+wait+'s':'◎ Power sweep · Space';
+  }
   uiClock+=dt;
   if(uiDirty&&uiClock>.09){ui.refresh();uiDirty=false;uiClock=0;}
   requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.3.0';
+import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.4.0';
 const {margin,cell} = WORLD;
 
 export function centerOf(index) {
@@ -51,3 +51,12 @@ export function densePatch(stage, seed, index) {
   const wave = (Math.sin(col*.48 + row*.22 + phase) + Math.cos(row*.63 - col*.17 + phase*1.6) + 2) / 4;
   return wave*.75 + cellRandom(seed,index,3)*.25 > stage.denseThreshold;
 }
+
+// A small subset of patches has a visible golden clover.
+export const goldenClover=(seed,index)=>cellRandom(seed,index,22)<.055;
+export function isolated(cut,i){
+  const c=i%COLS,r=Math.floor(i/COLS);
+  return (c===0||cut[i-1])&&(c===COLS-1||cut[i+1])&&
+    (r===0||cut[i-COLS])&&(r===ROWS-1||cut[i+COLS]);
+}
+export const borderCells=Array.from({length:TOTAL_CELLS},(_,i)=>i).filter(i=>i<COLS||i>=TOTAL_CELLS-COLS||i%COLS===0||i%COLS===COLS-1);

@@ -105,3 +105,13 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 @media(max-width:400px){.brand h1{display:none}.brand-mark{width:31px;height:31px}.field-footer{gap:5px}.field-footer span{gap:3px}.legend{width:8px;height:8px}}
 @media(max-height:460px) and (orientation:landscape){.hud{padding:5px 10px;row-gap:3px}.statusbar{padding:3px 10px}.field-hint{bottom:8px}.completion-card{padding:12px}.completion-icon{font-size:35px}.completion h2{font-size:23px;margin:5px 0}.completion p{margin-bottom:10px}.upgrade-inner{padding:14px;gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Scrolling camera: the viewport stays full-size on any screen. */
+.canvas-wrap{width:100%;height:100%;aspect-ratio:auto}
+#field{inset:0;transform:none;width:100%;height:100%}
+.map-overlay{position:absolute;right:14px;bottom:14px;z-index:1;width:clamp(110px,16vw,225px);padding:4px;background:#1a2e22dd;border:1px solid #c1d9a480;border-radius:8px;pointer-events:none;box-shadow:0 3px 14px #13241e80}
+.map-overlay canvas{position:static;width:100%;height:auto;transform:none;display:block;border-radius:4px;cursor:default}
+.sweep-button{position:absolute;bottom:14px;left:14px;z-index:1;background:#e1e9a1;color:#293d23;border:1px solid #f4edb6;border-radius:10px;font-size:12px;font-weight:800;padding:11px 15px;box-shadow:0 3px 12px #17291e88}
+.sweep-button:disabled{background:#32482f;color:#d4dfba;border-color:#8f9d6d}
+.reset-confirm{border:1px solid #88534c;background:#3e302b;border-radius:10px;padding:12px;display:grid;gap:12px}
+.reset-confirm p{line-height:1.55}.reset-confirm p strong{color:#ffcbba}.reset-confirm>div{display:flex;gap:8px}.reset-confirm button{flex:1;background:#344b38;border:1px solid #50694c;border-radius:8px;padding:9px;font-size:12px}.reset-confirm button.danger{background:#713f38;color:#ffe4db;border-color:#b5715f}
+@media(max-width:580px){.map-overlay{right:7px;bottom:7px;width:110px}.sweep-button{left:7px;bottom:7px;font-size:11px;padding:8px}.field-hint{bottom:86px}}

@@ -1,4 +1,4 @@
-import { VERSION, UPGRADES, UPGRADE_GROUPS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.3.0';
+import { VERSION, UPGRADES, UPGRADE_GROUPS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.4.0';
 
 const $=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('en-US');
@@ -41,13 +41,13 @@ export class UI {
     $('game-panel').classList.toggle('challenge-field',stage.challenge);
     $('dense-legend').hidden=state.fieldIndex===0;
     $('bonus').textContent='+'+fmt.format(state.bonusClaimed && state.claimedBonus!==null ? state.claimedBonus : completionBonus(stage,state.levels));
-    const count=state.cut.reduce((sum,v)=>sum+v,0);
+    const count=state.cutCount;
     const percentage=count===TOTAL_CELLS?100:Math.floor(count/TOTAL_CELLS*100);
     $('progress-value').textContent=percentage+'%';
     $('progress-fill').style.width=percentage+'%';
     $('progress-track').setAttribute('aria-valuenow',percentage);
     $('field-hint').classList.toggle('gone',count>0);
-    $('hint-text').textContent=stage.challenge?'Hold over thick grass to clear it':'Move over the grass to mow';
+    $('hint-text').textContent=stage.challenge?'Hold over thick grass to clear it':'Move your mouse or use WASD to explore';
     const affordable=UPGRADES.filter(u=>upgradeUnlocked(u,state.levels) && state.levels[u.id]<u.max && state.coins>=upgradeCost(u,state.levels[u.id])).length;
     $('upgrade-count').hidden=affordable===0;
     $('upgrade-count').textContent=String(affordable);
@@ -63,14 +63,15 @@ export class UI {
       const {card,button,level}=this.upgradeElements.get(def.id),l=state.levels[def.id],cost=upgradeCost(def,l);
       const unlocked=upgradeUnlocked(def,state.levels);
       card.hidden=def.group!==this.category;
-      button.textContent=l>=def.max?'Maxed':'✦ '+fmt.format(cost);
+      button.textContent=l>=def.max?(def.max===1?'Unlocked':'Maxed'):'✦ '+fmt.format(cost);
       button.disabled=!unlocked||l>=def.max||state.coins<cost;
-      level.textContent=unlocked?'LVL '+l+' / '+def.max:'Requires a buddy';
+      level.textContent=unlocked?(def.max===1?(l?'Active':'Unlock ability'):'LVL '+l+' / '+def.max):'Locked';
     }
     const score=state.levels.width+state.levels.speed;
-    $('tool-name').textContent=score>=12?'Industrial mower':score>=7?'Ride-on mower':score>=3?'Power mower':'Hand mower';
-    $('tool-stats').textContent='Cut width '+Math.round(gear.radius*2)+' · '+gear.multiplier+'× coins · '+gear.helpers+' '+(gear.helpers===1?'buddy':'buddies');
-    $('tool-details').textContent='Blade power '+Math.round(gear.bladePower*100)+'% · Clear bonus '+Math.round(gear.bonusMultiplier*100)+'% · Lucky '+(gear.luckyChance*100).toFixed(1)+'%';
+    $('tool-name').textContent=score>=5?'Industrial mower':score>=3?'Power mower':'Hand mower';
+    $('tool-stats').textContent='Cut width '+Math.round(gear.radius*2)+' · '+gear.helpers+' '+(gear.helpers===1?'buddy':'buddies');
+    $('tool-details').textContent=UPGRADES.filter(u=>u.max===1&&state.levels[u.id]).length+' abilities unlocked';
+    $('sweep-button').hidden=!gear.sweep||state.bonusClaimed;
     $('completion').hidden=!state.bonusClaimed;
     if(state.bonusClaimed)$('completion-text').textContent=state.claimedBonus===null?'You cleared every patch!':'You cleared every patch and earned '+fmt.format(state.claimedBonus)+' bonus leaf coins.';
   }

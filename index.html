@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.3.0">
+  <link rel="stylesheet" href="./style.css?v=0.4.0">
 </head>
 <body>
   <div class="shell">
@@ -26,6 +26,8 @@
     <main class="game-stage" id="game-stage">
       <section class="game-panel canvas-wrap" id="game-panel" aria-label="Mowing field">
         <canvas id="field" width="960" height="600" tabindex="0" aria-label="Mowing field. Move your mouse or use WASD and arrow keys to mow grass. Touch and drag on mobile."></canvas>
+        <div class="map-overlay" aria-label="Minimap showing cleared grass and your position"><canvas id="minimap" width="225" height="137" aria-hidden="true"></canvas></div>
+        <button id="sweep-button" class="sweep-button" type="button" hidden>◎ Power sweep · Space</button>
         <div class="field-hint" id="field-hint"><span class="hint-dot"></span><span id="hint-text">Move over the grass to mow</span></div>
         <div class="completion" id="completion" hidden>
           <div class="completion-card"><div class="completion-icon" aria-hidden="true">✿</div><h2>Beautifully done.</h2><p id="completion-text">Field restored!</p><button id="next-field" class="primary">Next field <span aria-hidden="true">→</span></button></div>
@@ -35,7 +37,7 @@
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span id="dense-legend" hidden><span class="legend dense"></span> Thick grass</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.3.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.4.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="upgrade-menu" aria-labelledby="upgrade-heading">
@@ -63,10 +65,14 @@
       <button type="button" id="save-now">Save now</button>
       <button type="button" id="export-save">Export save</button>
       <label class="import-btn">Import save<input type="file" id="import-save" accept=".json,application/json"></label>
-      <button type="button" id="reset-save" class="danger">Reset all progress</button>
+      <button type="button" id="reset-save" class="danger">Reset progress</button>
+      <div id="reset-confirm" class="reset-confirm" hidden>
+        <p><strong>Start over?</strong> This permanently deletes your fields, coins and upgrades on this browser.</p>
+        <div><button id="cancel-reset" type="button">Cancel</button><button id="confirm-reset" class="danger" type="button">Reset everything</button></div>
+      </div>
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.3.0"></script>
+  <script type="module" src="./src/main.js?v=0.4.0"></script>
 </body>
 </html>

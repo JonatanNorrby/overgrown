@@ -1,9 +1,9 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.3'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.3'
-import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.3'
-import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.3'
-import {binSize,build,pose,count} from './parts.js?v=0.11.3'
-import {collect,unload,cutCells} from './state.js?v=0.11.3'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.4'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.4'
+import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.4'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.4'
+import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.11.4'
+import {collect,unload,cutCells} from './state.js?v=0.11.4'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -121,7 +121,7 @@ export class Simulation{
    const transfer=Math.min(2*dt,b.charge,8-b.stored);b.charge-=transfer;b.stored+=transfer
   }
   if(b.stored>=8){b.boost=2;b.stored=0}
-  const power=Math.min(1,(supply+b.charge/Math.max(.001,dt))/Math.max(1,b.demand))
+  const power=powerFraction(supply+b.charge/Math.max(.001,dt),b.demand)
   b.charge=Math.max(0,Math.min(b.battery,b.charge+(supply-b.demand)*dt))
   b.power=power
   b.heat=Math.max(0,b.heat-(b.hot?18:7)*dt)

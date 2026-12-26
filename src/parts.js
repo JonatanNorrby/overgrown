@@ -115,6 +115,9 @@ export function refit(s,index,m,apply=false){
  }
  return cost
 }
+export function powerFraction(supply,demand){
+ return Math.min(1,supply/Math.max(1,demand))
+}
 export function build(m,tech=[]){
  const {tree}=graph(m),frame=frames[m.type],nets=[]
  const tiles=tree.slice(1),fuel=new Set(tiles.filter(t=>['tank','pipe','split','fire'].includes(t.id)))
@@ -136,9 +139,10 @@ export function build(m,tech=[]){
 
  }
  const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&tiles.some(v=>near(v,t)&&parts[v.id].mass>=4)).length
- const speed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)/ (1+.16*mass/capacity+Math.max(0,mass/capacity-1))
+ const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
+ const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
- return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:m.type==='drone'?15:['robot','advanced'].includes(m.type)?18:23}
+ return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:m.type==='drone'?15:['robot','advanced'].includes(m.type)?18:23}
 }
 export function pose(b,a,time){
  const base=a.angle+Math.PI/2

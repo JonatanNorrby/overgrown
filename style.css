@@ -138,6 +138,13 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 .board{flex:1;min-height:0;display:grid;place-items:center;container-type:size;background:#192f26;border:1px solid #405a45;border-radius:12px}
 #grid,.part-row canvas{position:static;transform:none;cursor:crosshair;image-rendering:pixelated}
 #grid{width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:none}
+.performance{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.performance>div{background:#203b30;border-left:3px solid #96ce89;padding:7px 10px;border-radius:6px;color:#dcf4ce}
+.performance b{float:right}
+.performance span{display:block;color:#cadaca;margin-top:3px}
+.performance .over{background:#462e24;border-color:#ff9969;color:#ffbb93}
+.performance .over span{color:#ffe0c4}
+@media(max-width:960px){.performance{font-size:10px}.performance>div{padding:4px 5px}}
 #metrics{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:#c3d6c4}
 #metrics span{border-radius:5px;padding:5px 8px;background:#284033}
 #notice{font-size:12px;color:#ffda99;line-height:1.45;min-height:34px}

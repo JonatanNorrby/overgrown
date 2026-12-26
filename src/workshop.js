@@ -1,6 +1,6 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.3'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.3'
-import {prestigeStars,newState} from './state.js?v=0.11.3'
+import {powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.4'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.4'
+import {prestigeStars,newState} from './state.js?v=0.11.4'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -13,6 +13,17 @@ export function prestige(s){
  next.settings={...s.settings}
  Object.assign(next.garage,{stars:g.stars+prestigeStars(s),tech:[...g.tech],plans:structuredClone(g.plans),runs:g.runs+1})
  return next
+}
+export function performanceStats(b){
+ const excess=b.mass-b.capacity,short=b.demand-b.supply
+ const loss=Math.round(100*(1-b.speed/b.unloadedSpeed))
+ const cycles=Math.round(100*powerFraction(b.supply,b.demand))
+ return [
+  ['load-stat','Load '+b.mass+'/'+b.capacity,excess>0?excess+' over':'',
+   'Speed '+Math.round(b.speed)+(b.mass?' · '+(loss?'−'+loss:'<1')+'% vs unloaded':' · unloaded')],
+  ['power-stat','Power '+b.demand+'/'+b.supply+' W',short>0?short+' W short':'',
+   short>0?'Tool cycles −'+(100-cycles)+'% on own supply':'Tool cycles 100%']
+ ]
 }
 export class Workshop{
  constructor(get,commit,replace){
@@ -193,8 +204,17 @@ export class Workshop{
   }
   const metrics=$('metrics');metrics.replaceChildren()
   const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''
-  tag(n+' × '+n);tag('Load '+b.mass+'/'+b.capacity,b.mass>b.capacity);tag('Speed '+Math.round(b.speed))
-  tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
+  for(const [id,title,over,detail] of performanceStats(b)){
+   const stat=$(id)
+   if(stat.dataset.summary===title+over+detail)continue
+   stat.dataset.summary=title+over+detail
+   stat.classList.toggle('over',!!over)
+   stat.replaceChildren()
+   el('strong',title,stat)
+   if(over)el('b',over,stat)
+   el('span',detail,stat)
+  }
+  tag(n+' × '+n);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
   if(b.planting)tag('Growth +'+b.planting+'/s')
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')

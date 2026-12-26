@@ -1,5 +1,5 @@
-import {bounds} from './lawn.js?v=0.11.3'
-import {VERSION} from './config.js?v=0.11.3'
+import {bounds} from './lawn.js?v=0.11.4'
+import {VERSION} from './config.js?v=0.11.4'
 const $=id=>document.getElementById(id),fmt=new Intl.NumberFormat('en-US')
 export class UI{
  constructor(state){this.state=state;$('version').textContent=VERSION}

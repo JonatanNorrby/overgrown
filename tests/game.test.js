@@ -5,7 +5,7 @@ import {bounds,edgeOffers,expand} from '../src/lawn.js'
 import {DEPOT,atDepot,terrain,TOTAL_CELLS} from '../src/config.js'
 import {binSize,garage,machine,valid,build,pose,refit,parts,size} from '../src/parts.js'
 import {Simulation} from '../src/simulation.js'
-import {prestige} from '../src/workshop.js'
+import {prestige,performanceStats} from '../src/workshop.js'
 import {cameraFor,pointerToWorld} from '../src/viewport.js'
 import {parseSave,exportSave,load,persist} from '../src/save.js'
 const tile=(id,x,y,r=0)=>({id,x,y,r}),rig=(...tiles)=>({...machine('starter'),tiles})
@@ -248,4 +248,16 @@ test('workshop zoom ignores invisible reach and fits physical heads',async()=>{
  for(const id of ['laser','vac','hammer','fire','coil'])assert.equal(modelExtent(b,{...part,id}),11.5)
  assert.equal(modelExtent(b,{...part,id:'rake'}),45)
  assert.equal(modelExtent(b,{...part,id:'saw'}),63)
+})
+test('workshop shows sustained tool losses and speed relative to upgraded unloaded speed',()=>{
+ const laser=tile('laser',1,0)
+ const stats=(...tiles)=>performanceStats(build(rig(...tiles),['drive']))
+ assert.deepEqual(stats(laser,tile('battery',0,1))[1],['power-stat','Power 6/4 W','2 W short','Tool cycles −33% on own supply'])
+ assert.equal(stats(laser,tile('solar',0,1))[1][2],'')
+ const heavy=[1,2,3,-1,-2,-3].map(x=>tile('flail',x,0))
+ assert.equal(stats(...heavy.slice(0,3),heavy[3])[0][2],'')
+ assert.deepEqual(stats(...heavy)[0],['load-stat','Load 36/24','12 over','Speed 111 · −43% vs unloaded'])
+ const upgraded=stats(...heavy,tile('engine',0,1),tile('engine',0,-1))[0]
+ assert.equal(upgraded[2],'')
+ assert.match(upgraded[3],/−12% vs unloaded/)
 })

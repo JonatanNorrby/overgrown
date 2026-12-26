@@ -1,5 +1,43 @@
-import {geometry,pickup} from './geometry.js?v=0.10.0'
-const tau=Math.PI*2
+import {WORLD} from './config.js?v=0.11.0'
+import {centerOf} from './field.js?v=0.11.0'
+import {geometry,tiles} from './geometry.js?v=0.11.0'
+// Local axes: the front is up and the crossbar runs left to right.
+function head(c,id,width,depth,time){
+ c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
+ const ink='#192e2a',steel='#92aba9',silver='#e8f4db',brass='#ffbf4a',rust='#a64929'
+ function bar(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ if(id==='rake'){
+  for(let x=1;x<36;x+=3){
+   bar(x-0.25,3,1.5,9,ink);bar(x,3,1,7,steel);bar(x,9,1,2,silver)
+  }
+  bar(0,0,36,4,ink);bar(.5,.8,35,2,rust);bar(.5,.8,35,.9,brass)
+  for(const x of [2,17,32]){bar(x,1,2,2,ink);bar(x,1,1,1,silver)}
+  bar(16,3,4,4,ink);bar(17,3,2,3,brass)
+ }else if(id==='sickle'){
+  bar(0,6,36,5,ink);bar(1,7,34,2,brass)
+  for(let x=0;x<36;x+=4){
+   const dx=Math.sin(time*32)*.5
+   bar(x+.5,4,3,3,steel);bar(x+1+dx,2,2,3,silver);bar(x+1.5+dx,0,1,3,silver)
+   bar(x+1,8,1,2,rust)
+  }
+  bar(15,6,6,6,ink);bar(16,7,4,3,rust)
+ }else if(id==='flail'){
+  bar(0,1,36,10,ink);bar(2,2,32,8,'#465858')
+  for(let i=0;i<8;i++){
+   const x=3+4*i,y=2+(i*3+Math.floor(time*23))%7
+   bar(x,2,2,8,steel);bar(x-1,y,4,2,ink);bar(x,y,3,1,brass)
+  }
+  bar(1,0,34,2,rust);bar(1,0,34,.5,'#ffb364')
+  for(const x of [0,33]){bar(x,1,3,11,ink);bar(x+.5,2,2,8,steel)}
+ }else if(id==='chute'){
+  for(let j=0;j<5;j++){
+   bar(3*j,j,36-6*j,1.2,ink);bar(1+3*j,j,34-6*j,.6,steel)
+  }
+  bar(0,0,36,1,'#93ffda');bar(13,5,10,7,ink);bar(14,5,8,6,'#39756d')
+  for(let y=6;y<11;y+=2)bar(15,y,6,.6,'#8cdfbf')
+ }
+ c.restore()
+}
 export function sprite(c,id,x,y,size,angle=0,time=0){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/16,size/16)
  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x-8,y-8,w,h)}
@@ -17,47 +55,44 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   box(4,4,8,8,ink);box(5,5,6,6,color);box(7,7,2,2,ink)
   if(id==='brace'||id==='extension')for(const j of [1,12])box(1,j,14,3,metal)
   if(id==='slide'){box(7,0,2,5,gold);box(5,2,6,2,gold)}
- }else if(id==='rake'){
-  // Open steel comb. Only the beam and individual teeth are opaque.
-  c.scale(.5,.5)
-  for(let i=-15;i<=15;i+=3){
-   const h=Math.round(Math.sqrt(256-i*i)*.68)
-   box(7.5+i,8-h,1,2*h,metal)
-   box(7.5+i,8-h,1,2,light)
-   box(7.5+i,6+h,1,2,gold)
-  }
-  box(-8,6.8,32,2.4,'#714328');box(-8,7,32,1,gold)
-  box(6,6,4,4,ink);box(7,7,2,2,light)
- }else if(id==='chute'){
-  for(let i=0;i<4;i++){
-   box(5,0,6,1,cyan);box(5,1,6,1,metal);box(7.5,2,1,5,metal);c.rotate(Math.PI/2)
-  }
-  box(5,5,6,6,ink);box(6,6,4,4,metal);box(7,7,2,2,cyan)
- }else if(id==='sickle'){
-  box(0,7,16,2,ink);box(0,7,16,1,gold)
-  for(let i=1;i<16;i+=2){
-   const h=Math.round(Math.sqrt(64-(i-8)**2)*.55)
-   box(i-.5,7-h,1,h,light);box(i-.5,9,1,h,metal)
-  }
-  box(6,6,4,4,'#508465');box(7,7,2,2,light)
+ }else if(bars.has(id)){
+  head(c,id,16,id==='flail'||id==='chute'?11:6,time)
  }else if(id==='saw'){
   box(5,1,6,14,ink);box(6,0,4,16,metal);box(6,2,4,12,light)
   for(let j=2;j<15;j+=2)box(4,j,8,1,metal)
   box(7,3,2,9,ink);box(5,11,6,4,red)
  }else if(id==='blade'){
+  for(let i=0;i<4;i++){box(0,0,5,1,metal);box(0,1,1,3,ink);c.rotate(Math.PI/2)}
   rotor()
- }else if(id==='flail'){
-  c.save();c.rotate(time*8)
-  for(let i=0;i<6;i++){box(6,0,4,7,ink);box(7,1,2,5,metal);box(6,0,4,2,gold);c.rotate(Math.PI/3)}
-  c.restore();box(6,6,4,4,ink);box(7,7,2,2,light)
  }else if(id==='joint'||id==='cool'){body(id==='cool'?cyan:'#536960');rotor()}
- else if(['fire','frost','laser','oil','launcher','boom','vac'].includes(id)){
-  body(metal);box(4,0,8,10,ink);box(5,0,6,8,color);box(4,2,8,2,ink);box(6,4,1,4,light)
-  if(id==='vac'){box(1,0,14,3,ink);box(2,1,12,1,cyan)}
-  if(id==='boom'){box(2,4,12,2,gold);box(5,2,6,2,gold)}
-  if(id==='launcher')rotor()
+ else if(id==='vac'){
+  box(4,4,8,11,ink);box(5,5,6,9,metal)
+  box(1,1,14,5,ink);box(2,2,12,1,cyan)
+  for(let i=3;i<14;i+=2)box(i,3,1,2,light)
+  for(let j=7;j<14;j+=3)box(5,j,6,1,'#327e88')
+ }else if(id==='boom'||id==='launcher'){
+  box(2,3,12,12,ink);box(3,5,10,8,'#385260')
+  for(const x of [1,12]){box(x,1,3,13,ink);box(x+1,2,1,10,metal)}
+  if(id==='boom'){
+   for(let j=0;j<5;j++){box(6-j,3+j,3,3,gold);box(7+j,3+j,3,3,gold)}
+   box(7,4,2,2,light)
+  }else{c.save();c.scale(.65,.65);rotor();c.restore();box(4,13,8,1,red)}
+ }else if(['fire','frost','laser','oil'].includes(id)){
+  box(2,7,12,8,ink);box(3,8,10,5,metal);box(5,8,6,6,color)
+  for(let j=10;j<14;j+=2)box(6,j,4,1,ink)
+  if(id==='laser'){
+   for(const x of [3,10]){box(x,1,3,8,ink);box(x+1,2,1,5,light)}
+   box(7,0,2,9,'#ff6167');box(7,2,1,6,'#ffe9dc')
+  }else if(id==='oil'){
+   box(6,1,4,7,ink);box(1,1,14,4,ink);box(2,2,12,2,gold)
+   for(let x=2;x<15;x+=5)box(x,0,2,2,metal)
+  }else{
+   box(4,0,8,9,ink);box(5,1,6,7,color);box(3,1,10,2,ink)
+   box(6,0,4,2,id==='fire'?'#ffbd55':'#edffff')
+   for(let i=4;i<8;i+=2)box(4,i,8,1,id==='fire'?'#a53f27':'#4191b6')
+  }
  }else{
-  body(color)
+  if(!['hammer','coil'].includes(id))body(color)
   if(id==='planter'){box(3,8,10,5,'#be6d40');box(2,7,12,2,gold);box(7,3,2,5,'#345e30');box(3,2,5,4,'#a1ee62');box(9,1,4,4,'#65bd53')}
   else if(id==='water'){box(4,4,8,8,'#308cc0');box(6,2,4,9,cyan);box(2,9,12,2,light)}
   else if(id==='seed'){box(3,4,10,8,'#725132');for(let i=0;i<6;i++)box(4+i%3*3,5+Math.floor(i/3)*4,2,3,gold)}
@@ -66,81 +101,53 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   else if(id==='tank'){box(6,0,4,3,ink);for(const j of [5,10])box(2,j,12,2,'#733929');box(7,7,2,3,gold)}
   else if(id==='solar'){for(let j=4;j<13;j+=4){box(3,j,10,1,light);box(j,2,1,11,light)}}
   else if(id==='battery'||id==='cap'){box(6,0,4,2,metal);box(5,7,6,2,ink);box(7,5,2,6,ink)}
-  else if(id==='hammer'){box(7,7,2,7,ink);box(0,2,16,6,ink);box(1,3,14,3,light)}
-  else if(id==='coil'){for(let i=3;i<13;i+=3)box(1,i,14,2,ink);box(7,0,2,16,cyan)}
+  else if(id==='hammer'){box(6,5,4,10,ink);box(7,6,2,8,gold);box(0,2,16,6,ink);box(1,3,14,3,metal);box(2,3,12,1,light);box(6,2,4,6,gold)}
+  else if(id==='coil'){box(5,2,6,13,ink);box(7,1,2,12,cyan);for(let i=4;i<13;i+=3){box(2,i,12,2,ink);box(3,i,10,1,gold)}box(6,0,4,3,light);box(3,13,10,2,metal)}
   else {box(4,5,8,7,ink);for(let i=0;i<3;i++)box(5+i*2,6,1,id==='cpu'?2:5,color);if(id==='bay')box(6,7,4,3,cyan)}
  }
  c.restore()
 }
-// Short range tools are drawn at working diameter. Long range tools
-// have a mount and a separate world-space beam, projectile or field.
-const physical=new Set(['sickle','flail','blade','rake','chute'])
-const movingHeads=new Set(['sickle','flail','blade','saw'])
+const bars=new Set(['sickle','flail','rake','chute'])
+const heads=new Set([...bars,'blade','saw'])
 export function footprint(c,t,g,fill){
- if(!g.radius)return
- c.save();c.translate(t.wx,t.wy);c.rotate(t.dir)
- c.fillStyle=fill;c.beginPath()
- if(g.length)c.roundRect(-g.radius,-g.radius,g.length+2*g.radius,2*g.radius,g.radius)
- else if(g.angle){c.moveTo(0,0);c.arc(0,0,g.radius,-g.angle,g.angle)}
- else c.arc(0,0,g.radius,0,tau)
- c.closePath();c.fill();c.restore()
+ if(!g.width)return
+ c.fillStyle=fill
+ const s=WORLD.cell
+ for(const p of tiles(t.wx,t.wy,t.dir,g,true))c.fillRect(p.x-s/2+.55,p.y-s/2+.55,s-1.1,s-1.1)
 }
 function chain(c,g,time){
- const r=g.radius,l=g.length
- c.fillStyle='#283631';c.beginPath();c.roundRect(-r,-r,l+2*r,r*2,r);c.fill()
- c.fillStyle='#a5bdb9';c.beginPath();c.roundRect(2-r,2-r,l+2*r-4,r*2-4,r-2);c.fill()
- c.fillStyle='#e2f0db';c.fillRect(0,-6,l,12)
- c.fillStyle='#425850';c.fillRect(3,-2,l-6,4)
+ const r=g.width/2,l=g.depth
+ c.save();c.translate(g.offset-l/2,0)
+ c.fillStyle='#21322b';c.fillRect(0,-r,l,2*r)
+ c.fillStyle='#98afa9';c.fillRect(2,3-r,l-4,2*r-6)
+ c.fillStyle='#edf7e2'
  for(let i=0;i<2;i++){
-  c.save();c.translate(i?l:0,0);c.rotate(i?0:Math.PI)
-  c.fillStyle='#edf5e6'
-  for(let x=(time*55)%7;x<l;x+=7)c.fillRect(-x-2,-r,4,3)
-  for(let k=-2;k<=2;k++){
-   c.save();c.rotate(k*.6);c.fillRect(r-3,-1.5,3,3);c.restore()
-  }
-  c.restore()
+  for(let x=time*52%6;x<l-3;x+=6)c.fillRect(x,-r,3,4)
+  c.translate(l,0);c.rotate(Math.PI)
  }
- c.fillStyle='#c97237';c.fillRect(-8,-9,16,18)
- c.fillStyle='#2e413b';c.fillRect(-4,-4,8,8)
-}
-function arcs(c,r,color,phase,count=8){
- c.save();c.strokeStyle=color;c.lineWidth=1.35
- for(let k=0;k<count;k++){
-  const a=phase+tau*k/count;c.beginPath();c.arc(0,0,r-.7,a,a+1.9/count);c.stroke()
- }
+ c.fillStyle='#435956';c.fillRect(8,-2,l-14,4)
+ c.fillStyle='#ec7936';c.fillRect(1,1-r,17,2*r-2)
+ c.fillStyle='#303d39';c.fillRect(6,-4,7,8)
  c.restore()
 }
 export function mounted(c,b,t,time,preview=false){
  const id=t.id,core=id==='core',u=b.unit
  const g=geometry(b,t,preview?1:b.power)
- const live=preview||!b.hot&&b.power>0
+ const live=preview||!b.hot&&b.power>0||id==='rake'||id==='chute'
  c.save();c.translate(t.wx,t.wy);c.rotate(t.dir)
- if(id==='vac'&&live){
-  arcs(c,g.radius,'#abfff599',time*.32,12)
-  for(let k=0;k<12;k++){
-   const r=12+(g.radius-12)*(1-(k*.37+time*.75)%1)
-   c.rotate(tau/12);c.fillStyle='#befffb99';c.fillRect(r-6,-1,6,2)
-  }
- }
- if(id==='coil'&&live)arcs(c,g.radius,'#abedff88',time*.3)
- if(id==='hammer'&&live)arcs(c,g.radius,'#ffcb7a88',time*.25)
- if(id==='cpu'&&live)arcs(c,g.radius,'#9bdbeb77',time*.24)
- if(!live&&movingHeads.has(id))c.globalAlpha*=.55
+ if(!live&&heads.has(id))c.globalAlpha*=.55
  if(id==='saw')chain(c,g,live?time:0)
  else{
   c.rotate(Math.PI/2)
-  if(physical.has(id))arcs(c,g.radius,id==='rake'||id==='chute'?'#ffeb9977':'#efffd688',0)
-  sprite(c,core?b.m.type:id,0,0,physical.has(id)?2*g.radius:core?u*1.25:u,0,live?time:0)
+  if(bars.has(id))head(c,id,g.width,g.depth,live?time:0)
+  else sprite(c,core?b.m.type:id,0,0,id==='blade'?g.width:core?u*1.25:u,0,live?time:0)
  }
  c.restore()
 }
 export function machineArt(c,b,time,preview=false){
  const u=b.unit,core=b.tree[0]
- c.save();c.translate(core.wx,core.wy)
- if(b.tiles.some(t=>t.id==='gen'))arcs(c,geometry(b,{id:'gen'}).radius,'#ffeaa755',time*.12,16)
- arcs(c,pickup,'#ffeb9980',0,6)
- const r=geometry(b,core).radius
- arcs(c,r,'#e1f7cabb',time*3)
+ c.save();c.translate(core.wx,core.wy);c.rotate(core.dir)
+ const r=geometry(b,core).width/2
  sprite(c,'blade',0,0,r*2,0,time)
  c.restore()
  for(const t of b.tiles){
@@ -152,32 +159,45 @@ export function machineArt(c,b,time,preview=false){
   }
  }
  // Large heads sit below the hubs so adjacent mounts remain readable.
- for(const t of b.tiles)if(physical.has(t.id)||t.id==='saw')mounted(c,b,t,time,preview)
+ for(const t of b.tiles)if(heads.has(t.id))mounted(c,b,t,time,preview)
  mounted(c,b,core,time,preview)
  for(const t of b.tiles){
-  if(!physical.has(t.id)&&t.id!=='saw')mounted(c,b,t,time,preview)
+  if(!heads.has(t.id))mounted(c,b,t,time,preview)
   if(preview&&['fire','oil','laser','saw','frost','launcher','boom','slide'].includes(t.id)){
    c.save();c.translate(t.wx,t.wy);c.rotate(t.dir);c.fillStyle='#fff4ae';c.beginPath();c.moveTo(u*.52,0);c.lineTo(u*.29,-u*.13);c.lineTo(u*.29,u*.13);c.fill();c.restore()
   }
  }
 }
 export function effect(c,e){
- c.save();c.strokeStyle='#c8f9ff';c.lineWidth=2
- if(e.from){c.globalAlpha=e.kind==='pull' ? .32 : .9;c.beginPath();c.moveTo(e.from.x,e.from.y);c.lineTo(e.to.x,e.to.y);c.stroke()}
- else{
-  c.translate(e.x,e.y);c.rotate(e.angle||0)
-  if(e.w){
-   const g=c.createRadialGradient(0,0,0,0,0,e.r)
-   g.addColorStop(0,e.kind==='fire'?'#ffeb8c':e.kind==='oil'?'#6c483577':'#bdfaffaa');g.addColorStop(1,e.kind==='fire'?'#ff5b2466':'#ffffff05')
-   c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.arc(0,0,e.r,-e.w,e.w);c.fill();c.strokeStyle=e.kind==='fire'?'#ffbc5fbb':e.kind==='oil'?'#54311ea8':'#bdfaffb0';c.beginPath();c.arc(0,0,e.r,-e.w,e.w);c.stroke()
-   if(e.kind==='fire')for(let i=0;i<20;i++){const a=(Math.random()*2-1)*e.w,d=e.r*Math.random();c.fillStyle=i%2?'#ffbc47':'#ff7939';c.fillRect(d*Math.cos(a),d*Math.sin(a),6,4)}
-  }else if(e.kind==='laser'){
-   c.lineCap='round';c.beginPath();c.moveTo(0,0);c.lineTo(e.r,0)
-   for(const [w,color] of [[e.width*2,'#ff453d66'],[6,'#ff524a'],[2,'#fffbdd']]){
-    c.strokeStyle=color;c.lineWidth=w;c.stroke()
+ c.save()
+ if(e.from){
+  c.strokeStyle=e.kind==='pull'?'#d6ffb688':'#a2edff';c.lineWidth=e.kind==='pull'?1:3
+  c.beginPath();c.moveTo(e.from.x,e.from.y);c.lineTo(e.to.x,e.to.y);c.stroke()
+ }else if(e.kind==='shock'){
+  c.globalAlpha=e.life;c.fillStyle='#ffec9c'
+  const s=WORLD.cell
+  for(const i of e.ids){const p=centerOf(i);c.fillRect(p.x-s/2+1,p.y-s/2+1,s-2,s-2)}
+ }else if(e.kind==='spark'){
+  c.fillStyle='#ffb745';c.fillRect(e.x-3,e.y-3,6,6)
+ }else{
+  c.translate(e.x,e.y);c.rotate(e.angle)
+  const {depth:d,width:w}=e.g
+  if(e.kind==='laser'){
+   for(const [size,color] of [[w,'#ff453d44'],[6,'#ff524a'],[2,'#fffbdd']]){
+    c.fillStyle=color;c.fillRect(0,-size/2,d,size)
+   }
+  }else if(d){
+   const fire=e.kind==='fire',oil=e.kind==='oil'
+   const g=c.createLinearGradient(0,0,d,0)
+   g.addColorStop(0,fire?'#fff59ccc':oil?'#4b30249c':'#d0ffffb8')
+   g.addColorStop(1,fire?'#ff602b52':oil?'#2d272036':'#57bcfd33')
+   c.fillStyle=g;c.fillRect(0,-w/2,d,w)
+   for(let j=0;j<(fire?32:12);j++){
+    const x=Math.random(),y=Math.random()-.5
+    c.fillStyle=fire?(j%2?'#ff8b38':'#ffdf67'):oil?'#362739':'#dbffff'
+    c.fillRect(x*(d-8),y*(w-5)-2,fire?8:4,fire?4:2)
    }
   }
-  else{c.strokeStyle=e.kind==='spark'?'#ff9b37':'#ffeca4';if(e.kind==='ring'){c.globalAlpha=Math.min(1,e.life*3);c.lineWidth=4;}c.beginPath();c.arc(0,0,e.r,0,tau);c.stroke()}
  }
  c.restore()
 }

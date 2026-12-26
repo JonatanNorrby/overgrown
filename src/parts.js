@@ -18,11 +18,11 @@ group('Harvest',[
  ['planter','Planter',320,2,1,'Grow 2 extra grass patches per second on collected ground anywhere on the lawn.'],
  ['water','Irrigator',850,2,1,'Double each adjacent planter’s output. One irrigator can serve several planters.'],
  ['seed','Seed hopper',1250,3,0,'Add 3 patches per second to every adjacent planter, before irrigation.'],
- ['rake','Grass rake',220,1,0,'Sweep loose clippings within 48 units of this tile. Try mounting it behind the mower.'],
+ ['rake','Grass rake',220,1,0,'Straight 5 × 1 comb. Mount two tiles behind the mower on an arm to catch fallen grass.'],
  ['bin','Grass hopper',450,3,0,'Add 40 spaces to the shared bin, even on a helper.'],
- ['vac','Vacuum',1650,3,2,'Suction collects loose clippings within 108 units. Works anywhere on the frame.'],
+ ['vac','Vacuum',1650,3,2,'Suction gathers an 11 × 11 area. Works anywhere on the frame.'],
  ['press','Baler',2100,4,0,'Doubles the extra space of each adjacent hopper. One baler per hopper is enough.'],
- ['chute','Catcher chute',900,2,0,'Bag fresh cuts immediately within 35 units, before they land. Mount beside a blade.']
+ ['chute','Catcher chute',900,2,0,'Bag fresh cuts in a 3 × 2 strip before they land. Mount beside a blade.']
 ])
 export function binSize(g){
  let size=({starter:60,industrial:120,tractor:220})[g.fleet[0].type]
@@ -31,15 +31,15 @@ export function binSize(g){
  return size
 }
 group('Tools',[
- ['blade','Rotary blade',550,3,2,'Spinning cutter. Mount on an arm for more reach.'],
- ['sickle','Sickle bar',680,2,2,'Wide cutter. 5× cutting strength on reeds, 2× on brambles.'],
- ['flail','Flail mower',2300,6,4,'Heavy rotating teeth. 12× cutting strength on brambles, 4× on reeds.'],
- ['fire','Flamethrower',3300,4,1,'Q fires a cone. Connect a tank directly or through pipes.'],
- ['saw','Chainsaw',1900,4,3,'Narrow forward cut. Triple strength on reeds and brambles.'],
- ['laser','Laser',5400,4,6,'Long precision beam. High heat.'],
+ ['blade','Rotary blade',550,3,2,'2 × 2 spinning cutter. Mount on an arm for more reach.'],
+ ['sickle','Sickle bar',680,2,2,'3 × 1 cutter. 5× cutting strength on reeds, 2× on brambles.'],
+ ['flail','Flail mower',2300,6,4,'3 × 2 toothed drum. 12× cutting strength on brambles, 4× on reeds.'],
+ ['fire','Flamethrower',3300,4,1,'Q burns a strip. Connect a tank directly or through pipes.'],
+ ['saw','Chainsaw',1900,4,3,'1 × 4 forward cut. Triple strength on reeds and brambles.'],
+ ['laser','Laser',5400,4,6,'1 × 10 beam at full power. High heat.'],
  ['boom','Boomerang',4200,3,3,'Launch a returning blade every 4 seconds.'],
  ['coil','Tesla coil',6800,5,6,'Arc between nearby tufts every 3 seconds.'],
- ['hammer','Shockwave hammer',5200,7,5,'Send a cutting wave every 6 seconds.'],
+ ['hammer','Shockwave hammer',5200,7,5,'Strike a 9 × 9 area every 6 seconds.'],
  ['frost','Frost cannon',4300,4,4,'Brittle grass takes 3× cutting damage for 4 seconds.'],
  ['launcher','Blade launcher',7600,5,5,'Fire straight spinning blades every 2 seconds.','ballistics'],
  ['oil','Oil sprayer',1700,2,1,'Coat grass for 6 seconds. Flame spreads across oiled neighbors.']

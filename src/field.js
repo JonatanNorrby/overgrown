@@ -1,20 +1,8 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.10.0';
+import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.11.0';
 const {margin,cell} = WORLD;
 
 export function centerOf(index) {
   return { x: margin + (index % COLS + .5) * cell, y: margin + (Math.floor(index / COLS) + .5) * cell };
-}
-export function cellsInRadius(x,y,radius) {
-  const result=[];
-  const minCol=Math.max(0,Math.floor((x-radius-margin)/cell));
-  const maxCol=Math.min(COLS-1,Math.floor((x+radius-margin)/cell));
-  const minRow=Math.max(0,Math.floor((y-radius-margin)/cell));
-  const maxRow=Math.min(ROWS-1,Math.floor((y+radius-margin)/cell));
-  for (let row=minRow;row<=maxRow;row++) for(let col=minCol;col<=maxCol;col++) {
-    const idx=row*COLS+col, p=centerOf(idx);
-    if ((p.x-x)**2+(p.y-y)**2<=radius**2) result.push(idx);
-  }
-  return result;
 }
 export function nearestUncut(cut,x,y,excluded=new Set(),predicate=()=>true) {
   let nearest=-1, distance=Infinity;
@@ -66,27 +54,3 @@ export const borderCells=[
   ...Array.from({length:COLS-1},(_,c)=>TOTAL_CELLS-2-c),
   ...Array.from({length:ROWS-2},(_,r)=>(ROWS-2-r)*COLS),
 ];
-export function cellsInCone(x,y,angle,range,halfAngle){
-  const cosine=Math.cos(halfAngle),dx=Math.cos(angle),dy=Math.sin(angle);
-  return cellsInRadius(x,y,range).filter(i=>{
-    const p=centerOf(i),a=p.x-x,b=p.y-y,d=Math.hypot(a,b);
-    return d<1||dx*a+dy*b>=d*cosine;
-  });
-}
-
-// A straight tool sweeps a disk from its mount to its tip.
-export function cellsAlong(x,y,angle,length,radius){
- const ux=Math.cos(angle),uy=Math.sin(angle)
- const endX=x+ux*length,endY=y+uy*length
- const left=Math.max(0,Math.floor((Math.min(x,endX)-radius-margin)/cell))
- const right=Math.min(COLS-1,Math.floor((Math.max(x,endX)+radius-margin)/cell))
- const top=Math.max(0,Math.floor((Math.min(y,endY)-radius-margin)/cell))
- const bottom=Math.min(ROWS-1,Math.floor((Math.max(y,endY)+radius-margin)/cell))
- const ids=[]
- for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
-  const i=row*COLS+col,p=centerOf(i),dx=p.x-x,dy=p.y-y
-  const d=Math.min(length,Math.max(0,dx*ux+dy*uy))
-  if((dx-d*ux)**2+(dy-d*uy)**2<=radius**2)ids.push(i)
- }
- return ids
-}

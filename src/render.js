@@ -1,8 +1,8 @@
-import {landingTime,shotRadius} from './geometry.js?v=0.10.0'
-import {bounds} from './lawn.js?v=0.10.0'
-import { machineArt,effect,sprite } from './art.js?v=0.10.0';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.10.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.10.0';
+import {landingTime,shot} from './geometry.js?v=0.11.0'
+import {bounds} from './lawn.js?v=0.11.0'
+import { machineArt,effect,sprite } from './art.js?v=0.11.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.11.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.11.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -260,11 +260,23 @@ export class Renderer {
       this.pile(this.grass.getContext('2d'),i);this.falling.delete(i)
     }
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
+    const colors={collect:'#ffd87148',fire:'#ff762b77',oil:'#53273866',frost:'#76edff77',laser:'#ff626277',coil:'#a5eaff99'}
+    const {l,r,t,b}=this.box
+    for(const [i,kind] of sim.highlights){
+      const col=i%COLS,row=Math.floor(i/COLS)
+      if(col<l||col>=r||row<t||row>=b)continue
+      const px=M+col*S,py=M+row*S
+      if(px<x-S||px>x+width||py<y-S||py>y+height)continue
+      ctx.fillStyle=colors[kind]||'#b7ff8059'
+      ctx.fillRect(px+1,py+1,S-2,S-2)
+      ctx.fillStyle=kind==='collect'?'#ffde87b0':'#eeffcb88'
+      ctx.fillRect(px+1,py+1,S-2,1.3)
+    }
     this.depot(ctx)
     for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/landingTime)*14:0)
     {
       for(const e of sim.effects)effect(ctx,e)
-      for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,2*shotRadius,0,sim.time)
+      for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,shot.width,Math.atan2(s.uy,s.ux),sim.time)
       for(const a of sim.actors){machineArt(ctx,a.b,sim.time);this.feedback(ctx,a,sim.time)}
     }
     for(const p of this.particles){

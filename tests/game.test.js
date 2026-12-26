@@ -187,9 +187,9 @@ test('outward progression is independent on each side and specialist tools cut f
    assert.ok(s.cut[reeds]&&s.cut[brambles])
  }
 })
-import {geometry} from '../src/geometry.js'
+import {geometry,tiles,box} from '../src/geometry.js'
 import {mounted,machineArt} from '../src/art.js'
-import {cellsAlong,centerOf} from '../src/field.js'
+import {centerOf} from '../src/field.js'
 
 test('only player chassis receive the speed reduction',()=>{
  for(const [type,base] of Object.entries({starter:175,industrial:155,tractor:130,robot:115,advanced:145,drone:205}))
@@ -198,23 +198,42 @@ test('only player chassis receive the speed reduction',()=>{
 test('ranged tools reflect power, tank sharing and actual beam width',()=>{
  const b=build(rig(tile('tank',1,0),tile('fire',2,0),tile('fire',1,1)))
  const jet=b.tiles.find(t=>t.id==='fire')
- assert.equal(geometry(b,jet).radius,98*jet.net.ratio)
- assert.ok(geometry(b,jet).radius<98)
- assert.equal(geometry(b,{id:'laser'},.4).length,74)
+ assert.deepEqual(geometry(b,jet),box(2,4,2))
+ assert.deepEqual(geometry(b,{id:'laser'},.4),box(1,4,2))
  const {x,y}=centerOf(6800)
- assert.deepEqual(cellsAlong(x,y,0,46,13),[6800,6801,6802,6803])
+ assert.deepEqual(tiles(x,y,0,geometry(b,{id:'saw'})),[6800,6801,6802,6803])
 })
-test('working heads use real diameters and the rake has open teeth',()=>{
+test('rake sweeps a straight five-cell row and rotates to a column',()=>{
+ const {x,y}=centerOf(6810),g=geometry({}, {id:'rake'})
+ assert.deepEqual(tiles(x,y,-Math.PI/2,g),[6808,6809,6810,6811,6812])
+ assert.deepEqual(tiles(x,y,0,g),[6510,6660,6810,6960,7110])
+ assert.equal(tiles(x+9,y+9,0,g).length,5)
+ const s=rich(),a=sim(s)
+ cutCells(s,[6808,6810,6812,6960,6660]);a.gather(x,y,-Math.PI/2,g)
+ assert.equal(s.cargo.length,3);assert.equal(s.looseCount,2)
+ assert.ok(s.loose[6960] && s.loose[6660])
+})
+test('square corners count and grid previews agree with field coverage at any angle',()=>{
+ const {x,y}=centerOf(6800)
+ assert.equal(tiles(x,y,0,box(3)).length,9)
+ for(const dir of [0,Math.PI/2,Math.PI,.78,1.8])for(const id of Object.keys(parts)){
+  const g=geometry({},{id,net:{ratio:1}})
+  const preview=tiles(0,0,dir,g,true)
+  const field=tiles(x,y,dir,g).map(i=>centerOf(i)).map(p=>({x:p.x-x,y:p.y-y}))
+  assert.deepEqual(field,preview)
+ }
+})
+test('tool heads scale independently along both axes and leave gaps between teeth',()=>{
  const scales=[],rects=[]
- const c=new Proxy({scale:x=>scales.push(x),fillRect:(...args)=>rects.push(args)}, {get:(o,k)=>o[k]??(()=>{})})
- for(const [id,width] of Object.entries({blade:34.5,sickle:52,flail:46,chute:70,rake:96})){
+ const c=new Proxy({scale:(x,y)=>scales.push([x,y]),fillRect:(...args)=>rects.push(args)}, {get:(o,k)=>o[k]??(()=>{})})
+ for(const [id,width,depth] of [['sickle',54,18],['flail',54,36],['chute',54,36],['rake',90,18]]){
   const b=build(rig(tile(id,1,0)));pose(b,{x:0,y:0,angle:0},0)
   scales.length=rects.length=0
   mounted(c,b,b.tiles[0],0,true)
-  assert.equal(scales[0]*16,width)
+  assert.deepEqual(scales[0],[width/36,depth/12])
  }
  const painted=(x,y)=>rects.some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
- assert.ok(painted(3,-5));assert.ok(!painted(4,-5))
+ assert.ok(painted(1,10));assert.ok(!painted(3,10));assert.ok(painted(34,10))
 })
 test('all parts render on field and in preview with finite coordinates',()=>{
  const c=new Proxy({}, {get:(o,k)=>o[k]??((...args)=>{for(const n of args)if(typeof n==='number')assert.ok(Number.isFinite(n))})})

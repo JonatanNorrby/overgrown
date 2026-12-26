@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.10.0">
+  <link rel="stylesheet" href="./style.css?v=0.11.0">
 </head>
 <body>
   <div class="shell">
@@ -41,7 +41,7 @@
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#cbf768"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Reeds / brambles</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.10.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.11.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="shop" aria-label="Workshop">
@@ -50,7 +50,7 @@
       <section class="drawing">
         <div class="toolbar"><select id="fleet" aria-label="Machine"></select><button id="rotate">Rotate R</button><button id="remove">Remove</button><button id="undo">Undo</button></div>
         <div class="board"><canvas id="grid" width="720" height="720" aria-label="Machine grid, front faces up"></canvas></div>
-        <div class="toolbar"><label><input id="coverage" type="checkbox" checked> Range</label><label><input id="fit-view" type="checkbox"> Fit all</label><select id="program" aria-label="Robot program"></select><button id="clear-build">Strip parts</button></div>
+        <div class="toolbar"><label><input id="coverage" type="checkbox" checked> Weed tiles</label><label><input id="fit-view" type="checkbox"> Fit all</label><select id="program" aria-label="Robot program"></select><button id="clear-build">Strip parts</button></div>
         <div id="metrics"></div><div role="status" id="notice"></div>
       </section>
       <section class="catalog"><nav id="categories"></nav><div id="catalog"></div></section>
@@ -72,6 +72,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.10.0"></script>
+  <script type="module" src="./src/main.js?v=0.11.0"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shotRadius,flight,hop} from './geometry.js?v=0.10.0'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.10.0'
-import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.10.0'
-import {cellsAlong,cellsInRadius,cellsInCone,centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.10.0'
-import {binSize,build,pose,count} from './parts.js?v=0.10.0'
-import {collect,unload,cutCells} from './state.js?v=0.10.0'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.0'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.0'
+import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.0'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.0'
+import {binSize,build,pose,count} from './parts.js?v=0.11.0'
+import {collect,unload,cutCells} from './state.js?v=0.11.0'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -17,7 +17,7 @@ export class Simulation{
   Object.assign(this,{state,onCut,onGrow,onWork,onMove,onHarvest});this.reset()
  }
  reset(){
-  this.landing=new Map();this.picked=[];this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
+  this.highlights=new Map();this.landing=new Map();this.picked=[];this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
   this.resize()
   this.resistance=Float64Array.from({length:TOTAL_CELLS},(_,i)=>{
    const zone=terrain(i)
@@ -71,14 +71,19 @@ export class Simulation{
    this.onCut(done,cutCells(s,done),a)
   }
  }
- gather(x,y,r,fresh=false){
+ area(x,y,dir,g,kind='cut'){
+  const ids=tiles(x,y,dir,g)
+  for(const i of ids)if(kind!=='collect'||!this.highlights.has(i)||this.state.loose[i])this.highlights.set(i,kind)
+  return ids
+ }
+ gather(x,y,dir,g,fresh=false){
   const s=this.state
-  if(!s.looseCount||s.cargo.length>=this.limit)return
-  for(const i of cellsInRadius(x,y,r)){
+  if(s.cargo.length>=this.limit)return
+  for(const i of this.area(x,y,dir,g,'collect')){
    if(!fresh&&this.landing.has(i))continue
    if(collect(s,i,this.limit)){
     this.landing.delete(i);this.picked.push(i);this.soil.push(i)
-    if(s.settings.effects&&r>40)this.effects.push({kind:'pull',from:centerOf(i),to:{x,y},life:.12})
+    if(s.settings.effects&&g.width>60)this.effects.push({kind:'pull',from:centerOf(i),to:{x,y},life:.12})
    }
   }
  }
@@ -147,43 +152,42 @@ export class Simulation{
    if(b.auto&&['fire','laser','oil','frost','launcher','boom','saw'].includes(id)){
     if(t.aim==null||s.cut[t.aim]||this.time>=t.rescan){
      t.rescan=this.time+.25
-     t.aim=cellsInRadius(x,y,geometry(b,{id:"cpu"}).radius).filter(i=>!s.cut[i]).sort((i,j)=>dist(p,centerOf(i))-dist(p,centerOf(j)))[0]??-1
+     t.aim=tiles(x,y,0,geometry(b,{id:"cpu"})).filter(i=>!s.cut[i]).sort((i,j)=>dist(p,centerOf(i))-dist(p,centerOf(j)))[0]??-1
     }
     if(t.aim>=0){const q=centerOf(t.aim);t.dir=Math.atan2(q.y-y,q.x-x)}
    }
    const angle=t.dir,ux=Math.cos(angle),uy=Math.sin(angle)
-   const fx=(kind,r,extra={})=>A.push({kind,x,y,r,angle,...extra})
-   const cone=(r,w)=>cellsInCone(x,y,angle,r,w)
+   const g=geometry(b,t,power)
+   const area=()=>this.area(x,y,angle,g,id)
    const hit=(ids,n=dt*strength)=>this.contact(ids,p,n,id)
    const warm=n=>heat+=n*(t.cooled ? .45 : 1)
-   const {radius:r,angle:w,length}=geometry(b,t,power)
-   if(['sickle','flail','blade'].includes(id))hit(cellsInRadius(x,y,r))
-   if(id==='vac')this.gather(x,y,r)
+   if(['sickle','flail','blade'].includes(id))hit(area())
+   if(id==='vac')this.gather(x,y,angle,g)
    if(id==='fire'&&t.net.lit){
-    const ids=cone(r,w),spread=new Set(ids)
+    const ids=area(),spread=new Set(ids)
     for(const i of ids)if(this.oil.has(i)) {
      const q=centerOf(i)
-     for(const j of cellsInRadius(q.x,q.y,42))if(this.oil.has(j)){spread.add(j);if(!s.cut[j])A.push({...centerOf(j),kind:'spark',r:10})}
+     for(const j of tiles(q.x,q.y,0,hop))if(this.oil.has(j)){spread.add(j);this.highlights.set(j,id);if(!s.cut[j])A.push({...centerOf(j),kind:'spark',r:10})}
     }
-    hit([...spread],dt*strength*1.35);fx('fire',r,{w});warm(23)
+    hit([...spread],dt*strength*1.35);A.push({kind:id,x,y,angle,g});warm(23)
    }
    if(id==='oil'||id==='frost'){
     const map=id==='oil'?this.oil:this.frost
-    for(const i of cone(r,w))if(!s.cut[i])map.set(i,this.time+(id==='oil'?6:4))
-    fx(id,r,{w})
+    for(const i of area())if(!s.cut[i])map.set(i,this.time+(id==='oil'?6:4))
+    A.push({kind:id,x,y,angle,g})
    }
    if(id==='saw'||id==='laser'){
-    hit(cellsAlong(x,y,angle,length,r),dt*strength*(id==='saw'?3:1))
-    if(id==='laser')fx(id,length,{width:r})
+    hit(area(),dt*strength*(id==='saw'?3:1))
+    if(id==='laser')A.push({kind:id,x,y,angle,g})
     warm(id==='laser'?14:3)
    }
-   if(id==='hammer'&&t.timer<=0){hit(cellsInRadius(x,y,r),.32);t.timer=6;A.push({kind:'ring',x,y,r,life:.55});warm(100)}
+   if(id==='hammer'&&t.timer<=0){const ids=area();hit(ids,.32);t.timer=6;A.push({kind:'shock',ids,life:.4});warm(100)}
    if(id==='coil'&&t.timer<=0){
     let last=p;const ids=[]
     for(let k=0;k<12;k++){
-     const i=cellsInRadius(last.x,last.y,k?hop:r).find(i=>!s.cut[i]&&!ids.includes(i))
+     const i=tiles(last.x,last.y,k?0:angle,k?hop:g).find(i=>!s.cut[i]&&!ids.includes(i))
      if(i===undefined)break
-     ids.push(i);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
+     ids.push(i);this.highlights.set(i,id);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
     }
     hit(ids,.25);t.timer=3
    }
@@ -196,7 +200,7 @@ export class Simulation{
  step(dt,input){
 
   if(dt<=0)return
-  this.time+=dt
+  this.highlights.clear();this.time+=dt
   for(const [i,t] of this.landing)if(this.time>=t)this.landing.delete(i)
   const s=this.state,claimed=new Set()
   const d=input.direction()
@@ -219,7 +223,7 @@ export class Simulation{
    }
    if(dest&&move(a,dest,dt,this.box)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
    pose(a.b,a,this.time)
-   if(dest&&!collecting)this.contact(cellsInRadius(a.x,a.y,geometry(a.b,a.b.tree[0]).radius),a,dt)
+   if(dest&&!collecting)this.contact(this.area(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
    this.tools(a,dt,a===p&&input.flame)
   }
   for(const s of this.shots){
@@ -227,14 +231,14 @@ export class Simulation{
    const travel=t=>shotSpeed*(s.id==='boom'?Math.min(t,flight-t):t)
    const delta=travel(next)-travel(s.age)
    s.x+=s.ux*delta;s.y+=s.uy*delta;s.age=next
-   this.contact(cellsInRadius(s.x,s.y,shotRadius),s,dt*2)
+   this.contact(this.area(s.x,s.y,Math.atan2(s.uy,s.ux),shot),s,dt*2)
   }
   this.shots=this.shots.filter(s=>s.age<flight)
   for(const a of this.actors){
-   this.gather(a.x,a.y,pickup)
+   this.gather(a.x,a.y,a.angle,pickup)
    for(const t of a.b.tiles){
-    if(t.id==='rake')this.gather(t.wx,t.wy,geometry(a.b,t).radius)
-    if(t.id==='chute')this.gather(t.wx,t.wy,geometry(a.b,t).radius,true)
+    if(t.id==='rake')this.gather(t.wx,t.wy,t.dir,geometry(a.b,t))
+    if(t.id==='chute')this.gather(t.wx,t.wy,t.dir,geometry(a.b,t),true)
    }
   }
   const paid=unload(s)

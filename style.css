@@ -115,3 +115,82 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 .reset-confirm{border:1px solid #88534c;background:#3e302b;border-radius:10px;padding:12px;display:grid;gap:12px}
 .reset-confirm p{line-height:1.55}.reset-confirm p strong{color:#ffcbba}.reset-confirm>div{display:flex;gap:8px}.reset-confirm button{flex:1;background:#344b38;border:1px solid #50694c;border-radius:8px;padding:9px;font-size:12px}.reset-confirm button.danger{background:#713f38;color:#ffe4db;border-color:#b5715f}
 @media(max-width:580px){.map-overlay{right:7px;bottom:7px;width:110px}.sweep-button{left:7px;bottom:7px;font-size:11px;padding:8px}.field-hint{bottom:86px}}
+/* Branching skill tree. The central root connects common tools; each gateway
+   fans into two lanes and joins again at its capstone. */
+.upgrade-menu{width:min(1210px,calc(100% - 24px));max-width:1210px;max-height:calc(100dvh - 24px);overflow:hidden}
+.upgrade-inner{max-height:calc(100dvh - 26px);padding:20px;gap:12px;min-height:0}
+.upgrade-head{flex:none}
+.menu-stats{flex:none}
+.menu-stat{padding:8px 11px}.menu-stat strong{font-size:18px}
+.path-status{flex:none;background:#172b20;border:1px solid #425642;border-radius:9px;padding:10px 12px;color:#d0dfbd;font-size:12px;line-height:1.4}
+.path-status[data-path="operator"]{color:#f1d59f;border-color:#947044;background:#403429}
+.path-status[data-path="automation"]{color:#a7e1d6;border-color:#527e76;background:#213a35}
+.tree-scroll{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:4px 8px 12px 4px;scrollbar-color:#556b4d #1c2f24}
+.skill-tree{display:flex;flex-direction:column;gap:0}
+.core-tree{--branch-color:#8ba66e;max-width:820px;width:100%;margin-inline:auto}
+.root-node,.gateway-node,.capstone-node{display:flex;justify-content:center}
+.root-node>.skill-node,.gateway-node>.skill-node,.capstone-node>.skill-node{width:min(100%,290px)}
+.shared-branches,.path-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.path-lanes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.skill-lane{display:flex;flex-direction:column;gap:18px;min-width:0}
+.skill-node{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid #53634d;background:#293b2f;border-radius:11px;padding:12px;box-shadow:0 2px 6px #101e1640}
+.skill-node-head{display:flex;align-items:center;gap:8px}
+.skill-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;background:#3d5240;color:#d3e2b4;border-radius:7px;font-size:19px}
+.skill-node h4{font-size:14px;line-height:1.2;margin:0;font-weight:780;overflow-wrap:anywhere}
+.skill-node p{font-size:12px;line-height:1.4;color:#c0ccbb;margin:0;min-height:34px}
+.skill-requirement{font-size:10px;line-height:1.35;color:#a6baa3;min-height:14px;overflow-wrap:anywhere;margin-top:auto}
+.skill-buy{display:block;width:100%;border:1px solid #6f875c;border-radius:7px;background:#40583a;color:#e8f4d0;font-weight:750;font-size:12px;padding:7px 5px;line-height:1.3}
+.skill-buy:disabled{background:#26382d;color:#b1bead;border-color:#435543}
+.skill-node.ready{border-color:var(--lime);box-shadow:0 0 0 1px #bde68b39}
+.skill-node.ready .skill-buy{background:var(--lime);border-color:#d6eaa9;color:#233b23}
+.skill-node.owned{border-color:#8aa66d;background:#344d35}
+.skill-node.owned .skill-buy{color:#c7e4a4;background:#344b32;border-color:#658851}
+.skill-node.locked{background:#26342c;border-color:#3a4b3b}
+.skill-node.locked .skill-icon{background:#35473a;color:#a4b097}
+.skill-node.locked .skill-requirement{color:#dec3a0}
+.skill-node.excluded{background:#25302a;filter:saturate(.55)}.skill-node.excluded .skill-buy{color:#a5ada3}
+.skill-lane>.skill-node:not(:first-child)::before{content:'';position:absolute;top:-19px;left:calc(50% - 1px);width:2px;height:18px;background:var(--branch-color,#60785a)}
+.core-fork,.path-fork,.path-join{position:relative;height:22px;flex:none}
+.core-fork::before,.path-fork::before,.path-join::before{content:'';position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:var(--branch-color)}
+.core-fork::after,.path-fork::after{content:'';position:absolute;top:50%;bottom:0;left:16.5%;right:16.5%;border:2px solid var(--branch-color);border-bottom:0;border-radius:4px 4px 0 0}
+.path-fork::after{left:25%;right:25%}
+.path-join::after{content:'';position:absolute;top:0;bottom:50%;left:25%;right:25%;border:2px solid var(--branch-color);border-top:0;border-radius:0 0 4px 4px}
+.gate-intro{display:flex;align-items:center;gap:12px;margin:17px 0 12px}.gate-intro h3{margin:0;color:#d9e8ca;font-size:14px;white-space:nowrap}.gate-intro span{height:1px;background:#4b604b;flex:1}
+.path-branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.path-tree{--branch-color:#b78f56;display:flex;flex-direction:column;border:1px solid #796541;background:#302f26;border-radius:14px;padding:13px;min-width:0}
+.path-tree.automation{--branch-color:#619d91;border-color:#4f776a;background:#233b33}
+.path-heading{position:relative;margin-bottom:12px}
+.path-heading h3{font-size:18px;margin:0 0 3px;color:#f3d9b1}
+.automation .path-heading h3{color:#b4e3d7}
+.path-heading p{font-size:12px;color:#c3cabe;margin:0;line-height:1.4}
+.branch-status{display:inline-block;margin-top:8px;font-size:11px;color:#d9d4b8;font-weight:700}
+.selected-path{border-color:var(--branch-color);box-shadow:0 0 0 1px var(--branch-color)}
+.selected-path .branch-status{color:#d5eeaa}
+.closed-path{--branch-color:#536259;filter:saturate(.5)}.closed-path .branch-status{color:#d4a9a0}
+.gateway-node .skill-node{border-color:var(--branch-color)}.capstone-node .skill-node{border-color:var(--branch-color);background:#354337}
+.gateway .skill-icon,.capstone-node .skill-icon{color:#eed9a4;background:#564c35}
+.automation .gateway .skill-icon,.automation .capstone-node .skill-icon{color:#b6e4da;background:#35574d}
+.gate-confirm{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#473e2b;border:1px solid #b89a5c;border-radius:10px;padding:12px}
+.gate-confirm p{font-size:12px;line-height:1.4;color:#e5d7b8;margin:4px 0 0}
+.gate-confirm-actions{display:flex;gap:8px;flex:none}
+#cancel-gate{border:1px solid #857350;border-radius:8px;background:#5b5038;color:#f0e2c6;padding:8px 12px;font-size:12px}
+.gate-confirm-actions .primary{font-size:12px;padding:9px 12px}
+.tool-summary,.menu-footer{flex:none}
+.tool-summary{padding-top:8px}
+.ability-bar{position:absolute;bottom:14px;left:14px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;z-index:1;max-width:calc(100% - 250px)}
+.ability-button{padding:10px 12px;border:1px solid #e4ecaf;border-radius:9px;background:#e1e9a1;color:#293d23;font-size:12px;font-weight:800;box-shadow:0 3px 12px #17291e88}
+.ability-button.flame-button{background:#dca466;color:#3e281d;border-color:#efbb7f}.ability-button:disabled{background:#344536;color:#c0cdb6;border-color:#75826c}
+#overdrive-indicator{color:#f5e8a2;font-size:12px;font-weight:bold;background:#344536e8;border:1px solid #9fa776;border-radius:8px;padding:9px 12px}
+@media(max-width:850px){.path-branches{gap:9px}.path-tree{padding:9px}.skill-node{padding:9px}.skill-node h4{font-size:12px}.skill-node p{font-size:11px}.skill-node-head{gap:5px}.skill-icon{width:24px;height:24px;font-size:16px}}
+@media(max-width:650px){.upgrade-inner{padding:12px;gap:8px}.menu-stats{gap:4px}.menu-stat{padding:6px}.menu-stat strong{font-size:14px}.path-branches{grid-template-columns:1fr;gap:14px}.core-tree{max-width:none}.shared-branches{gap:6px}.skill-node{padding:8px}.skill-node h4{font-size:12px}.skill-node-head{flex-wrap:wrap}.skill-node p{min-height:0}.skill-requirement{font-size:9px}.skill-buy{font-size:11px}.path-status{font-size:11px;padding:7px}.gate-confirm{flex-wrap:wrap;padding:8px}.gate-confirm-actions{width:100%;justify-content:flex-end}.gate-confirm p{font-size:11px}.tool-summary{display:none}.tree-scroll{padding-right:3px}.ability-bar{bottom:7px;left:7px;max-width:calc(100% - 130px);gap:4px}.ability-button{font-size:10px;padding:8px}.field-hint{bottom:85px}}
+@media(max-height:520px){.menu-stats,.tool-summary{display:none}.upgrade-inner{padding:10px;gap:7px}.path-status{padding:5px 8px}.menu-footer .primary{padding:7px 12px}}
+@media(min-width:651px){
+  .core-tree{max-width:1000px}
+  .shared-branches{grid-template-columns:1fr 1fr 2.08fr}
+  .shared-branches>.skill-lane:last-child{flex-direction:row;gap:16px}
+  .shared-branches>.skill-lane:last-child>.skill-node{flex:1}
+  .shared-branches>.skill-lane:last-child>.skill-node:not(:first-child)::before{top:calc(50% - 1px);left:-17px;width:16px;height:2px}
+  .core-fork::after{left:12%;right:37.5%}
+  .core-fork::before{left:calc(50% - 1px)}
+  .path-lanes>.skill-lane>.skill-node{flex:1}
+}

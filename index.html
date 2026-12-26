@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.4.0">
+  <link rel="stylesheet" href="./style.css?v=0.5.0">
 </head>
 <body>
   <div class="shell">
@@ -18,7 +18,7 @@
       </section>
       <div class="hud-balance"><span class="coin-symbol" aria-hidden="true">✦</span><div><span class="stat-label">Leaf coins</span><strong id="coins">0</strong></div></div>
       <div class="hud-actions">
-        <button id="upgrade-toggle" class="upgrade-toggle" type="button" aria-controls="upgrade-menu" aria-expanded="false" title="Upgrades (U)"><span aria-hidden="true">↗</span> Upgrades <span id="upgrade-count" class="upgrade-count" hidden></span><kbd>U</kbd></button>
+        <button id="upgrade-toggle" class="upgrade-toggle" type="button" aria-controls="upgrade-menu" aria-expanded="false" title="Skill tree (U)"><span aria-hidden="true">↗</span> Skill tree <span id="upgrade-count" class="upgrade-count" hidden></span><kbd>U</kbd></button>
         <button id="fullscreen-toggle" class="icon-btn" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings" title="Settings">⚙</button>
       </div>
@@ -27,7 +27,7 @@
       <section class="game-panel canvas-wrap" id="game-panel" aria-label="Mowing field">
         <canvas id="field" width="960" height="600" tabindex="0" aria-label="Mowing field. Move your mouse or use WASD and arrow keys to mow grass. Touch and drag on mobile."></canvas>
         <div class="map-overlay" aria-label="Minimap showing cleared grass and your position"><canvas id="minimap" width="225" height="137" aria-hidden="true"></canvas></div>
-        <button id="sweep-button" class="sweep-button" type="button" hidden>◎ Power sweep · Space</button>
+        <div class="ability-bar" aria-label="Mower abilities"><button id="flame-button" class="ability-button flame-button" type="button" hidden>♨ Flamethrower · Q</button><button id="sweep-button" class="ability-button" type="button" hidden>◎ Power sweep · Space</button><span id="overdrive-indicator" hidden></span></div>
         <div class="field-hint" id="field-hint"><span class="hint-dot"></span><span id="hint-text">Move over the grass to mow</span></div>
         <div class="completion" id="completion" hidden>
           <div class="completion-card"><div class="completion-icon" aria-hidden="true">✿</div><h2>Beautifully done.</h2><p id="completion-text">Field restored!</p><button id="next-field" class="primary">Next field <span aria-hidden="true">→</span></button></div>
@@ -37,13 +37,13 @@
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span id="dense-legend" hidden><span class="legend dense"></span> Thick grass</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.4.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.5.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="upgrade-menu" aria-labelledby="upgrade-heading">
     <div class="upgrade-inner">
       <div class="dialog-head upgrade-head">
-        <div><p class="eyebrow">YOUR EQUIPMENT</p><h2 id="upgrade-heading">Tool shed</h2></div>
+        <div><p class="eyebrow">RUN SPECIALIZATION</p><h2 id="upgrade-heading">Skill tree</h2></div>
         <button id="upgrade-close" class="icon-btn close-btn" type="button" aria-label="Close upgrades" title="Close upgrades (Esc or U)" autofocus>×</button>
       </div>
       <div class="menu-stats" aria-label="Game statistics">
@@ -51,10 +51,16 @@
         <div class="menu-stat"><span aria-hidden="true">▥</span><div><span class="stat-label">Grass cleared</span><strong id="lifetime">0</strong></div></div>
         <div class="menu-stat"><span aria-hidden="true">✧</span><div><span class="stat-label">Fields restored</span><strong id="fields">0</strong></div></div>
       </div>
-      <div id="upgrade-tabs" class="upgrade-tabs" role="group" aria-label="Upgrade categories"></div>
-      <div id="upgrades" class="upgrade-list"></div>
+      <div id="path-status" class="path-status" role="status"></div>
+      <div id="gate-confirm" class="gate-confirm" hidden>
+        <div><strong id="gate-confirm-title"></strong><p id="gate-confirm-text"></p></div>
+        <div class="gate-confirm-actions"><button type="button" id="cancel-gate">Cancel</button><button type="button" class="primary" id="commit-gate">Commit to path</button></div>
+      </div>
+      <div class="tree-scroll" id="tree-scroll">
+        <div id="upgrades" class="skill-tree"></div>
+      </div>
       <div class="tool-summary"><div><span class="stat-label">Current equipment</span><strong id="tool-name">Hand mower</strong></div><div class="tool-values"><div id="tool-stats"></div><div id="tool-details"></div></div></div>
-      <div class="menu-footer"><span>Game paused while shopping</span><button id="resume-game" class="primary" type="button">Resume mowing <span aria-hidden="true">→</span></button></div>
+      <div class="menu-footer"><span>Game paused while planning</span><button id="resume-game" class="primary" type="button">Resume mowing <span aria-hidden="true">→</span></button></div>
     </div>
   </dialog>
   <dialog id="settings" aria-labelledby="settings-heading">
@@ -73,6 +79,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.4.0"></script>
+  <script type="module" src="./src/main.js?v=0.5.0"></script>
 </body>
 </html>

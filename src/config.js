@@ -1,33 +1,47 @@
 // All balance values and progression content live here.
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 export const WORLD = Object.freeze({ width: 2760, height: 1680, margin: 30, cell: 18 });
 export const COLS = Math.floor((WORLD.width - WORLD.margin * 2) / WORLD.cell);
 export const ROWS = Math.floor((WORLD.height - WORLD.margin * 2) / WORLD.cell);
 export const TOTAL_CELLS = COLS * ROWS;
 export const SAVE_KEY = 'overgrown.save.v1';
-export const SAVE_SCHEMA = 2; // Larger grid; v1 saves are migrated in state.js.
+export const SAVE_SCHEMA = 3; // Skill tree; schemas 1 and 2 migrate in state.js.
 
-export const UPGRADE_GROUPS = [
-  { id: 'mower', label: 'Mower' },
-  { id: 'earnings', label: 'Earnings' },
-  { id: 'crew', label: 'Crew' },
+// Purchases are a directed acyclic graph. Branch gates are exclusive for a run.
+export const PATHS = [
+  { id: 'operator', name: 'Field operator', icon: '✣', description: 'Active mowing, fire, and cutting tools.', lanes: [['brush','flame','embers'],['wings','sweep','rake']], capstone:'overdrive' },
+  { id: 'automation', name: 'Robot engineer', icon: '⌘', description: 'Autonomous helpers, patrols, and support robots.', lanes: [['helper','routing','relay'],['edge','drone','salvage']], capstone:'hive' },
 ];
-
-// Two conventional stat upgrades; everything else unlocks a new mechanic.
+const node=(id,name,icon,description,baseCost,requires=[],branch=null,extra={})=>({id,name,icon,description,baseCost,requires,branch,max:1,growth:1,...extra});
 export const UPGRADES = [
-  { id: 'width', group: 'mower', name: 'Wider deck', icon: '↔', description: '+16 cutting diameter per level.', baseCost: 140, growth: 2.8, max: 3 },
-  { id: 'speed', group: 'mower', name: 'Better engine', icon: '»', description: '+65 movement speed per level.', baseCost: 220, growth: 2.8, max: 3 },
-  { id: 'brush', group: 'mower', name: 'Brush cutter', icon: '✂', description: 'Slice through thick grass instantly.', baseCost: 900, growth: 1, max: 1 },
-  { id: 'wings', group: 'mower', name: 'Twin cutters', icon: '✣', description: 'Two spinning side blades cut extra lanes as you move.', baseCost: 1700, growth: 1, max: 1 },
-  { id: 'sweep', group: 'mower', name: 'Power sweep', icon: '◎', description: 'Press Space to clear a huge circle. Recharges in 12 seconds.', baseCost: 2500, growth: 1, max: 1 },
-  { id: 'rake', group: 'mower', name: 'Detail rake', icon: '✴', description: 'Automatically removes nearby isolated tufts you missed.', baseCost: 3400, growth: 1, max: 1 },
-  { id: 'clover', group: 'earnings', name: 'Clover collector', icon: '❋', description: 'Marked golden clovers pay 5× their normal value.', baseCost: 600, growth: 1, max: 1 },
-  { id: 'streak', group: 'earnings', name: 'Mowing streak', icon: '⚡', description: 'Get a 30-patch bonus for every 40 patches cut without a 2-second break.', baseCost: 1200, growth: 1, max: 1 },
-  { id: 'milestones', group: 'earnings', name: 'Milestone contracts', icon: '⚑', description: 'Earn extra pay at 25%, 50%, 75% and 100% field coverage.', baseCost: 2200, growth: 1, max: 1 },
-  { id: 'helper', group: 'crew', name: 'Mower buddy', icon: '◉', description: 'Hire a mower that finds and cuts grass automatically.', baseCost: 1100, growth: 3.5, max: 3 },
-  { id: 'edge', group: 'crew', name: 'Edge trimmer', icon: '▧', description: 'Automatically clears the outside border, one patch at a time.', baseCost: 1800, growth: 1, max: 1 },
-  { id: 'drone', group: 'crew', name: 'Cleanup drone', icon: '⌘', description: 'Flies across the field seeking missed tufts and trimming patches.', baseCost: 4700, growth: 1, max: 1 },
+  node('workshop','Field kit','⚒','Unlock the skill tree. Cut thick grass 15% faster.',480),
+  node('width','Wider deck','↔','+8 cutting diameter per level.',850,['workshop'],null,{max:2,growth:3.1}),
+  node('speed','Better engine','»','+25 movement speed per level.',1000,['workshop'],null,{max:2,growth:3.1}),
+  node('clover','Clover collector','❋','Golden clovers pay 3× normal value.',1900,['workshop']),
+  node('milestones','Milestone contracts','⚑','Earn 25% of the clear bonus at each quarter of the field.',4500,['clover']),
+  node('operator','Operator license','✣','+8 cutting diameter and +15 speed. Locks the Robot engineer path.',3600,['workshop'],'operator',{gate:true}),
+  node('automation','Engineering license','⌘','Deploy one small autonomous mower. Locks the Field operator path.',3600,['workshop'],'automation',{gate:true}),
+  node('brush','Brush cutter','✂','Your mower cuts thick grass 55% faster.',5500,['operator'],'operator'),
+  node('flame','Flamethrower','♨','Q: a brief forward flame cone. 18-second cooldown; thick grass may survive.',12500,['brush'],'operator'),
+  node('embers','Smoldering embers','✺','Flamethrower leaves embers that slowly finish scorched tufts.',26000,['flame'],'operator'),
+  node('wings','Twin cutters','✣','Two small spinning side blades cut extra lanes.',7000,['operator'],'operator'),
+  node('sweep','Power sweep','◎','Space: cut a circle around you. 24-second cooldown.',16000,['wings'],'operator'),
+  node('rake','Detail rake','✴','Picks off one nearby isolated tuft every 0.65 seconds.',24000,['sweep'],'operator'),
+  node('overdrive','Overdrive','⚡','Every 100 manually cut patches, get a wider deck for 3 seconds.',62000,['embers','rake'],'operator'),
+  node('helper','Extra mower buddy','◉','Deploy another small robot. Up to two additional buddies.',5500,['automation'],'automation',{max:2,growth:3.2}),
+  node('routing','Survey routes','▦','Robots split the field into separate patrol sectors.',13000,['helper'],'automation'),
+  node('relay','Pulse transmitters','◎','Each mower buddy emits a small cutting pulse every 18 seconds.',26000,['routing'],'automation'),
+  node('edge','Edge trimmer','▧','A compact robot steadily trims the outside border.',7500,['automation'],'automation'),
+  node('drone','Cleanup drone','⌘','A slow-flying drone seeks isolated tufts and cuts small patches.',16500,['edge'],'automation'),
+  node('salvage','Rescue protocol','✥','Drone prioritizes damaged grass; buddies seek isolated tufts in the last 10%.',26000,['drone'],'automation'),
+  node('hive','Hive mind','❖','Deploy a fourth buddy and improve robot cutting power against dense grass.',65000,['relay','salvage',{id:'helper',level:2}],'automation'),
 ];
+
+export const V2_UPGRADES = {
+  width:[140,2.8,3], speed:[220,2.8,3], brush:[900,1,1], wings:[1700,1,1],
+  sweep:[2500,1,1], rake:[3400,1,1], clover:[600,1,1], streak:[1200,1,1],
+  milestones:[2200,1,1], helper:[1100,3.5,3], edge:[1800,1,1], drone:[4700,1,1],
+};
 
 // Exact v0.3 purchase prices for refunds during save migration.
 export const LEGACY_UPGRADES = {
@@ -84,19 +98,41 @@ export function upgradeCost(definition, level) {
   return Math.round(definition.baseCost * definition.growth ** level);
 }
 
+export function specialization(levels) {
+  return PATHS.find(path=>levels[path.id]>0)?.id??null;
+}
+export function unmetRequirements(definition,levels){
+  return definition.requires.map(req=>typeof req==='string'?{id:req,level:1}:req).filter(req=>(levels[req.id]??0)<req.level);
+}
 export function upgradeUnlocked(definition, levels) {
-  return !definition.requires || (levels[definition.requires] ?? 0) > 0;
+  const path=specialization(levels);
+  if(definition.branch&&path&&path!==definition.branch)return false;
+  if(definition.branch&&!definition.gate&&path!==definition.branch)return false;
+  return unmetRequirements(definition,levels).length===0;
 }
 
+export const ABILITIES=Object.freeze({
+  flame:{range:112,angle:Math.PI/5,duration:1.0,cooldown:18,power:1.1},
+  sweep:{radius:90,cooldown:24,contact:.22},
+  wings:{radius:16,offset:8},rake:{range:105,interval:.65},
+  pulse:{radius:42,cooldown:18,contact:.20},
+  overdrive:{patches:100,duration:3,radius:14},
+});
 export function equipment(levels) {
-  const radius = 25 + (levels.width ?? 0) * 8;
-  const speed = 245 + (levels.speed ?? 0) * 65;
+  const operator=!!levels.operator,automation=!!levels.automation;
+  const radius = 25 + (levels.width ?? 0)*4 + (operator?4:0);
+  const speed = 245 + (levels.speed ?? 0)*25 + (operator?15:0);
   return {
-    radius, speed, helpers: levels.helper ?? 0,
-    brush: !!levels.brush, wings: !!levels.wings, sweep: !!levels.sweep,
-    rake: !!levels.rake, clover: !!levels.clover, streak: !!levels.streak,
-    milestones: !!levels.milestones, edge: !!levels.edge, drone: !!levels.drone,
-    helperSpeed: 175 + speed * .14, helperRadius: Math.max(22, radius * .55),
+    radius,speed,operator,automation,
+    helpers:automation?1+(levels.helper??0)+(levels.hive?1:0):0,
+    playerPower:1+(levels.workshop ? .15 : 0)+(operator&&levels.brush ? .55 : 0),
+    wings:operator&&!!levels.wings,flame:operator&&!!levels.flame,embers:operator&&!!levels.embers,
+    sweep:operator&&!!levels.sweep,rake:operator&&!!levels.rake,overdrive:operator&&!!levels.overdrive,
+    clover:!!levels.clover,milestones:!!levels.milestones,
+    routing:automation&&!!levels.routing,relay:automation&&!!levels.relay,edge:automation&&!!levels.edge,
+    drone:automation&&!!levels.drone,salvage:automation&&!!levels.salvage,hive:automation&&!!levels.hive,
+    helperSpeed:115,helperRadius:16,helperPower:levels.hive&&automation?1.35:.85,
+    droneSpeed:210,droneRadius:22,
   };
 }
 

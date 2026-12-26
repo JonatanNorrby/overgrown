@@ -1,10 +1,10 @@
-import { load, persist, exportSave, parseSave } from './save.js?v=0.4.0';
-import { purchase, advanceField, newState } from './state.js?v=0.4.0';
-import { Renderer } from './render.js?v=0.4.0';
-import { Simulation } from './simulation.js?v=0.4.0';
-import { Input } from './input.js?v=0.4.0';
-import { UI } from './ui.js?v=0.4.0';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.4.0';
+import { load, persist, exportSave, parseSave } from './save.js?v=0.5.0';
+import { purchase, advanceField, newState } from './state.js?v=0.5.0';
+import { Renderer } from './render.js?v=0.5.0';
+import { Simulation } from './simulation.js?v=0.5.0';
+import { Input } from './input.js?v=0.5.0';
+import { UI } from './ui.js?v=0.5.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.5.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -54,6 +54,7 @@ $('upgrade-toggle').addEventListener('click',toggleUpgrades);
 $('upgrade-close').addEventListener('click',()=>upgradeMenu.close());
 $('resume-game').addEventListener('click',()=>upgradeMenu.close());
 upgradeMenu.addEventListener('close',()=>{
+  ui.cancelGate();
   $('upgrade-toggle').setAttribute('aria-expanded','false');
   if(!settings.open)focusGame();
 });
@@ -115,7 +116,9 @@ $('confirm-reset').addEventListener('click',()=>{
   const saved=replaceState(newState());hideReset();$('settings-status').textContent=!saved?'Progress reset in memory; local save unavailable.':'Progress reset. Field 1 is ready.';
   $('reset-save').focus();
 });
-$('sweep-button').addEventListener('click',()=>{if(!modalOpen()&&!sim.finished){input.sweep=true;canvas.focus({preventScroll:true});}});
+for(const id of ['sweep','flame']){
+  $(id+'-button').addEventListener('click',()=>{if(!modalOpen()&&!sim.finished){input[id]=true;canvas.focus({preventScroll:true});}});
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){input.clear();if(dirty)save();}});
 window.addEventListener('pagehide',()=>{if(dirty)save();});
 setInterval(()=>{if(dirty)save();},3000);
@@ -124,14 +127,16 @@ let previous=performance.now(),uiClock=0;
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);previous=now;
   const before=cameraFor(sim.player,canvas.width,canvas.height);
-  if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),sweep:input.consumeSweep()});
+  if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),...input.consumeAbilities()});
   const camera=cameraFor(sim.player,canvas.width,canvas.height);
   renderer.frame(sim,dt,camera);
-  const sweep=$('sweep-button');
-  if(!sweep.hidden){
-    const wait=Math.ceil(sim.sweepCooldown);sweep.disabled=wait>0;
-    sweep.textContent=wait?'Sweep · '+wait+'s':'◎ Power sweep · Space';
+  for(const [id,label,ready] of [['sweep','Sweep','◎ Power sweep · Space'],['flame','Flame','♨ Flamethrower · Q']]){
+    const button=$(id+'-button');
+    if(!button.hidden){const wait=Math.ceil(sim.state.timers[id]),text=wait?label+' · '+wait+'s':ready;button.disabled=wait>0;if(button.textContent!==text)button.textContent=text;}
   }
+  const overdrive=$('overdrive-indicator');
+  overdrive.hidden=sim.overdriveTime<=0||sim.finished;
+  if(!overdrive.hidden)overdrive.textContent='⚡ Overdrive '+sim.overdriveTime.toFixed(1)+'s';
   uiClock+=dt;
   if(uiDirty&&uiClock>.09){ui.refresh();uiDirty=false;uiClock=0;}
   requestAnimationFrame(frame);

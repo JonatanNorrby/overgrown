@@ -1,10 +1,10 @@
-import { UPGRADES, LEGACY_UPGRADES, SAVE_SCHEMA, WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.4.0';
-import { densePatch, goldenClover } from './field.js?v=0.4.0';
+import { UPGRADES, LEGACY_UPGRADES, V2_UPGRADES, PATHS, SAVE_SCHEMA, ABILITIES, WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.5.0';
+import { densePatch, goldenClover } from './field.js?v=0.5.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2});
 export function newState(seed = newSeed()) {
-  return { schema: SAVE_SCHEMA, coins: 0, fieldIndex: 0, seed, cut: Array(TOTAL_CELLS).fill(0), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), levels: Object.fromEntries(UPGRADES.map(u=>[u.id,0])), stats: { grass: 0, fields: 0 }, settings: { effects: true }, bonusClaimed: false, claimedBonus: null };
+  return { schema: SAVE_SCHEMA, coins: 0, fieldIndex: 0, seed, cut: Array(TOTAL_CELLS).fill(0), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), timers:{flame:0,sweep:0}, levels: Object.fromEntries(UPGRADES.map(u=>[u.id,0])), stats: { grass: 0, fields: 0 }, settings: { effects: true }, bonusClaimed: false, claimedBonus: null };
 }
 
 const integer = (n, fallback=0, max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n,max) : fallback;
@@ -20,19 +20,31 @@ function migrateLegacy(raw,state){
     if(!state.cut[j]&&Number.isFinite(work)&&work>=0&&work<1)state.work[j]=work;
   }
   if(raw.bonusClaimed===true&&raw.cut.every(Boolean)){state.cut.fill(1);state.work.fill(0);}
-  // Preserve retained upgrades; reimburse every removed or above-cap level.
-  for(const [id,[base,growth,max]] of Object.entries(LEGACY_UPGRADES)){
-    const old=integer(raw.levels?.[id],0,max),kept=state.levels[id]??0;
-    for(let i=kept;i<old;i++)state.coins+=Math.round(base*growth**i);
+}
+// New tree starts uncommitted. Refund every old purchase so no path is chosen
+// for the player, and no existing coins or field progress are lost.
+function refundLegacy(raw,state){
+  const catalog=raw.schema===1?LEGACY_UPGRADES:V2_UPGRADES;
+  for(const [id,[base,growth,max]] of Object.entries(catalog)){
+    const old=integer(raw.levels?.[id],0,max);
+    for(let i=0;i<old;i++)state.coins+=Math.round(base*growth**i);
   }
 }
+function validateTree(levels){
+  if(PATHS.filter(p=>levels[p.id]>0).length>1)throw new Error('Save has conflicting run specializations.');
+  for(const def of UPGRADES)if(levels[def.id]>0&&!upgradeUnlocked(def,levels))throw new Error('Save contains a skill without its prerequisites: '+def.name);
+}
 export function hydrateState(raw) {
-  if (!raw || typeof raw !== 'object' || ![1,SAVE_SCHEMA].includes(raw.schema)) throw new Error('Unsupported or invalid save version.');
+  if (!raw || typeof raw !== 'object' || ![1,2,SAVE_SCHEMA].includes(raw.schema)) throw new Error('Unsupported or invalid save version.');
   if (!Array.isArray(raw.cut) || raw.cut.some(v=>v!==0 && v!==1)) throw new Error('Invalid saved field.');
   const state = newState(integer(raw.seed, 1, 0x7fffffff));
   state.coins = integer(raw.coins);
   state.fieldIndex = integer(raw.fieldIndex,0,100000);
-  state.levels = Object.fromEntries(UPGRADES.map(u=>[u.id,integer(raw.levels?.[u.id],0,u.max)]));
+  if(raw.schema===SAVE_SCHEMA){
+    state.levels=Object.fromEntries(UPGRADES.map(u=>[u.id,integer(raw.levels?.[u.id],0,u.max)]));
+    validateTree(state.levels);
+    for(const id of ['flame','sweep'])if(Number.isFinite(raw.timers?.[id]))state.timers[id]=Math.max(0,Math.min(ABILITIES[id].cooldown,raw.timers[id]));
+  }else refundLegacy(raw,state);
   if(raw.schema===1){migrateLegacy(raw,state);}
   else{
     if(raw.cut.length!==TOTAL_CELLS)throw new Error('Invalid saved field.');
@@ -70,12 +82,12 @@ export function cutCells(state, indices) {
     if (!Number.isInteger(i) || i < 0 || i >= TOTAL_CELLS || state.cut[i]) continue;
     state.cut[i] = 1; state.work[i]=0; count++;
     const value=field.value * (densePatch(field,state.seed,i) ? 2 : 1);
-    if(gear.clover&&goldenClover(state.seed,i)){earnings+=value*5;lucky++;}
+    if(gear.clover&&goldenClover(state.seed,i)){earnings+=value*3;lucky++;}
     else earnings+=value;
   }
   state.cutCount+=count;
   // Award only when actually crossing a threshold; saves need no extra flags.
-  if(gear.milestones)earnings+=(Math.floor(state.cutCount*4/TOTAL_CELLS)-Math.floor(before*4/TOTAL_CELLS))*Math.round(field.bonus/2);
+  if(gear.milestones)earnings+=(Math.floor(state.cutCount*4/TOTAL_CELLS)-Math.floor(before*4/TOTAL_CELLS))*Math.round(field.bonus/4);
   state.coins += earnings; state.stats.grass += count;
   return { count, earnings, lucky };
 }

@@ -1,4 +1,4 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.4.0';
+import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.5.0';
 const {margin,cell} = WORLD;
 
 export function centerOf(index) {
@@ -16,10 +16,10 @@ export function cellsInRadius(x,y,radius) {
   }
   return result;
 }
-export function nearestUncut(cut,x,y,excluded=new Set()) {
+export function nearestUncut(cut,x,y,excluded=new Set(),predicate=()=>true) {
   let nearest=-1, distance=Infinity;
   for(let i=0;i<TOTAL_CELLS;i++) {
-    if(cut[i]||excluded.has(i)) continue;
+    if(cut[i]||excluded.has(i)||!predicate(i)) continue;
     const p=centerOf(i), d=(p.x-x)**2+(p.y-y)**2;
     if(d<distance) { nearest=i; distance=d; }
   }
@@ -59,4 +59,17 @@ export function isolated(cut,i){
   return (c===0||cut[i-1])&&(c===COLS-1||cut[i+1])&&
     (r===0||cut[i-COLS])&&(r===ROWS-1||cut[i+COLS]);
 }
-export const borderCells=Array.from({length:TOTAL_CELLS},(_,i)=>i).filter(i=>i<COLS||i>=TOTAL_CELLS-COLS||i%COLS===0||i%COLS===COLS-1);
+// Clockwise perimeter traversal, so a border robot physically follows the edge.
+export const borderCells=[
+  ...Array.from({length:COLS},(_,i)=>i),
+  ...Array.from({length:ROWS-1},(_,r)=>(r+1)*COLS+COLS-1),
+  ...Array.from({length:COLS-1},(_,c)=>TOTAL_CELLS-2-c),
+  ...Array.from({length:ROWS-2},(_,r)=>(ROWS-2-r)*COLS),
+];
+export function cellsInCone(x,y,angle,range,halfAngle){
+  const cosine=Math.cos(halfAngle),dx=Math.cos(angle),dy=Math.sin(angle);
+  return cellsInRadius(x,y,range).filter(i=>{
+    const p=centerOf(i),a=p.x-x,b=p.y-y,d=Math.hypot(a,b);
+    return d<1||dx*a+dy*b>=d*cosine;
+  });
+}

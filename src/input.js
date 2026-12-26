@@ -2,7 +2,7 @@ const keys = new Map([['w',[0,-1]],['arrowup',[0,-1]],['s',[0,1]],['arrowdown',[
 
 export class Input {
   constructor(canvas, canPlay) {
-    this.pointer=null; this.held=new Set(); this.canvas=canvas; this.sweep=false;
+    this.pointer=null; this.held=new Set(); this.canvas=canvas; this.sweep=false;this.flame=false;
     const update=e=>{
       if(!canPlay()||this.held.size)return;
       const r=canvas.getBoundingClientRect();
@@ -16,15 +16,15 @@ export class Input {
     window.addEventListener('keydown',e=>{
       const key=e.key.toLowerCase();
       if(!canPlay()||e.target.matches('input,textarea,button,select'))return;
-      if(key===' '){e.preventDefault();if(!e.repeat)this.sweep=true;return;}
+      if(key===' '||key==='q'){e.preventDefault();if(!e.repeat)this[key==='q'?'flame':'sweep']=true;return;}
       if(!keys.has(key))return;
       e.preventDefault();this.pointer=null;this.held.add(key);
     });
     window.addEventListener('keyup',e=>this.held.delete(e.key.toLowerCase()));
     window.addEventListener('blur',()=>this.clear());
   }
-  clear(){this.pointer=null;this.held.clear();this.sweep=false;}
-  consumeSweep(){const active=this.sweep;this.sweep=false;return active;}
+  clear(){this.pointer=null;this.held.clear();this.sweep=false;this.flame=false;}
+  consumeAbilities(){const active={sweep:this.sweep,flame:this.flame};this.sweep=false;this.flame=false;return active;}
   direction(){
     let x=0,y=0;
     for(const key of this.held){const d=keys.get(key);x+=d[0];y+=d[1];}

@@ -1,169 +1,173 @@
-import { WORLD, COLS, TOTAL_CELLS, ABILITIES, fieldConfig, equipment } from './config.js?v=0.5.0';
-import { cellsInRadius, cellsInCone, centerOf, nearestUncut, densePatch, isolated, borderCells } from './field.js?v=0.5.0';
-import { cutCells, claimField } from './state.js?v=0.5.0';
-
-function mover(x,y) { return {x,y,angle:-Math.PI/2,target:-1,pulse:0,flash:0}; }
-function move(actor,target,speed,dt){
-  const dx=target.x-actor.x,dy=target.y-actor.y,d=Math.hypot(dx,dy);
-  if(d<.1)return false;
-  const step=Math.min(d,speed*dt);
-  actor.x+=dx/d*step;actor.y+=dy/d*step;actor.angle=Math.atan2(dy,dx);
-  return true;
+import {WORLD,TOTAL_CELLS,fieldConfig} from './config.js?v=0.6.0'
+import {cellsInRadius,cellsInCone,centerOf,nearestUncut,densePatch,isolated,borderCells} from './field.js?v=0.6.0'
+import {build,pose,count} from './parts.js?v=0.6.0'
+import {cutCells,claimField} from './state.js?v=0.6.0'
+const bound=(n,max)=>Math.max(WORLD.margin,Math.min(max-WORLD.margin,n))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+function move(a,t,dt){
+ const x=bound(t.x,WORLD.width)-a.x,y=bound(t.y,WORLD.height)-a.y,d=Math.hypot(x,y)
+ if(d<.1)return false
+ const f=Math.min(1,dt*a.b.speed/d)
+ a.x+=x*f;a.y+=y*f;a.angle=Math.atan2(y,x);return true
 }
-const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-export class Simulation {
-  constructor(state, onCut, onComplete, onWork=()=>{}, onMove=()=>{}) {
-    this.state=state; this.onCut=onCut; this.onComplete=onComplete; this.onWork=onWork;this.onMove=onMove;
-    this.reset();
+export class Simulation{
+ constructor(state,onCut,onComplete,onWork=()=>{},onMove=()=>{}){
+  Object.assign(this,{state,onCut,onComplete,onWork,onMove});this.reset()
+ }
+ reset(){
+  this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
+  this.finished=this.state.bonusClaimed;this.stage=fieldConfig(this.state.fieldIndex)
+  this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(this.stage,this.state.seed,i))
+  this.actors=[];this.fit()
+ }
+ fit(){
+  const g=this.state.garage
+  this.actors=g.fleet.map((m,i)=>{
+   const prev=this.actors.find(a=>a.b.m===m)
+   if(prev)return prev
+   const a={...this.state.player,angle:-Math.PI/2,b:build(m,g.tech),target:-1,burst:0,scan:0,edge:0}
+   pose(a.b,a,this.time);return a
+  })
+  this.player=this.actors[0];this.helpers=this.actors.slice(1)
+ }
+ contact(ids,a,amount){
+  const done=[],partial=[],s=this.state
+  for(const i of ids){
+   if(s.cut[i])continue
+   if(!this.dense[i]||(s.work[i]+=amount*(this.frost.has(i)?3:1)/this.stage.denseTime)>=1)done.push(i)
+   else partial.push(i)
   }
-  reset() {
-    this.player=mover(this.state.player.x,this.state.player.y);
-    this.helpers=[];this.drone=null;this.edgeBot=null;
-    this.sweepFlash=0;this.flameTime=0;this.embers=new Map();
-    this.rakeTimer=0;this.edgeTimer=0;this.edgeIndex=0;
-    this.overdriveCount=0;this.overdriveTime=0;
-    this.finished=this.state.bonusClaimed;
-    this.stage=fieldConfig(this.state.fieldIndex);
-    this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(this.stage,this.state.seed,i));
+  if(partial.length)this.onWork(partial)
+  if(done.length)this.onCut(done,cutCells(s,done),a)
+ }
+ target(a,reserved){
+  const cut=this.state.cut,b=a.b,mode=b.auto?b.m.mode:'Nearest'
+  let i=-1
+  if(mode==='Perimeter'){
+   while(a.edge<borderCells.length&&cut[borderCells[a.edge]])a.edge++
+   i=borderCells[a.edge]??-1
   }
-  get sweepCooldown(){return this.state.timers.sweep;}
-  get flameCooldown(){return this.state.timers.flame;}
-  playerRadius(gear){return gear.radius+(this.overdriveTime>0?ABILITIES.overdrive.radius:0);}
-  harvest(indices,actor,player=false){
-    const fresh=indices.filter(i=>!this.state.cut[i]);
-    if(!fresh.length)return;
-    const result=cutCells(this.state,fresh);
-    if(player&&this.state.levels.overdrive&&result.count){
-      this.overdriveCount+=result.count;
-      if(this.overdriveCount>=ABILITIES.overdrive.patches){
-        this.overdriveCount%=ABILITIES.overdrive.patches;
-        this.overdriveTime=ABILITIES.overdrive.duration;
-      }
-    }
-    this.onCut(fresh,result,actor);
+  if(mode==='Thick grass'||mode==='Isolated')i=nearestUncut(cut,a.x,a.y,reserved,j=>mode==='Thick grass'?this.dense[j]:isolated(cut,j))
+  if(i<0)i=nearestUncut(cut,a.x,a.y,reserved)
+  return i
+ }
+ tools(a,dt,trigger){
+  const b=a.b,s=this.state,A=this.effects
+  let supply=b.supply
+  for(const other of this.actors)if(a!==other&&b.demand>b.supply&&dist(a,other)<150)supply+=other.share
+  supply-=a.share*a.clients
+  if(b.cap&&supply>b.demand&&b.stored<8){
+   const n=Math.min(2*b.cap,supply-b.demand);supply-=n;b.stored+=n*dt
   }
-  contact(indices,actor,dt,power=1,player=false){
-    const complete=[],partial=[];
-    for(const i of indices){
-      if(this.state.cut[i])continue;
-      if(!this.dense[i]){complete.push(i);continue;}
-      const progress=this.state.work[i]+dt*power/this.stage.denseTime;
-      if(progress>=1){complete.push(i);continue;}
-      this.state.work[i]=progress;partial.push(i);
-    }
-    if(partial.length)this.onWork(partial);
-    if(complete.length)this.harvest(complete,actor,player);
-    return partial;
+  b.boost=Math.max(0,b.boost-dt)
+  if(b.cap&&b.charge>0&&b.stored<8){
+   const transfer=Math.min(2*dt,b.charge,8-b.stored);b.charge-=transfer;b.stored+=transfer
   }
-  cut(actor,radius,dt,power=1,player=false){
-    return this.contact(cellsInRadius(actor.x,actor.y,radius),actor,dt,power,player);
+  if(b.stored>=8){b.boost=2;b.stored=0}
+  const power=Math.min(1,(supply+b.charge/Math.max(.001,dt))/Math.max(1,b.demand))
+  b.charge=Math.max(0,Math.min(b.battery,b.charge+(supply-b.demand)*dt))
+  b.power=power
+  b.heat=Math.max(0,b.heat-(b.hot?18:7)*dt)
+  if(b.heat<=25)b.hot=false
+  if(trigger)a.burst=1.6
+  a.burst=Math.max(0,a.burst-dt)
+  const auto=b.auto||a!==this.player
+  let heat=0
+  for(const n of b.nets){
+   n.fuel=Math.min(n.max,n.fuel+dt*n.tanks*.42)
+   n.lit=!!(n.ratio&&power&&!b.hot&&n.fuel>.01&&(a.burst>0||auto&&this.time%5<1.5))
+   if(n.lit)n.fuel=Math.max(0,n.fuel-dt*n.jets*n.ratio)
   }
-  tickAbilities(dt,input,gear){
-    const p=this.player,timers=this.state.timers,A=ABILITIES;
-    for(const id of ['flame','sweep'])if(timers[id]>0){timers[id]=Math.max(0,timers[id]-dt);this.onMove();}
-    this.sweepFlash=Math.max(0,this.sweepFlash-dt);
-    this.overdriveTime=Math.max(0,this.overdriveTime-dt);
-    if(input.sweep&&gear.sweep&&!timers.sweep){
-      timers.sweep=A.sweep.cooldown;this.onMove();this.sweepFlash=.6;this.sweepOrigin={x:p.x,y:p.y};
-      this.cut(p,A.sweep.radius,A.sweep.contact,gear.playerPower,true);
+  if(b.hot||!power)return
+  // Underpowered modules skip work cycles, including on ordinary grass.
+  b.phase=(b.phase??0)+power
+  if(b.phase<1)return
+  b.phase-=1
+  const strength=b.boost?1.55:1
+  for(const t of b.tiles){
+   const id=t.id,x=t.wx,y=t.wy,p={x,y}
+   t.timer-=dt*strength
+   if(b.auto&&['fire','laser','oil','frost','launcher','boom','saw'].includes(id)){
+    if(t.aim==null||s.cut[t.aim]||this.time>=t.rescan){
+     t.rescan=this.time+.25
+     t.aim=cellsInRadius(x,y,135).filter(i=>!s.cut[i]).sort((i,j)=>dist(p,centerOf(i))-dist(p,centerOf(j)))[0]??-1
     }
-    if(input.flame&&gear.flame&&!timers.flame){
-      timers.flame=A.flame.cooldown;this.onMove();this.flameTime=A.flame.duration;
+    if(t.aim>=0){const q=centerOf(t.aim);t.dir=Math.atan2(q.y-y,q.x-x)}
+   }
+   const angle=t.dir,ux=Math.cos(angle),uy=Math.sin(angle)
+   const fx=(kind,r,extra={})=>A.push({kind,x,y,r,angle,...extra})
+   const cone=(r,w)=>cellsInCone(x,y,angle,r,w)
+   const hit=(ids,n=dt*strength)=>this.contact(ids,p,n)
+   const warm=n=>heat+=n*(t.cooled ? .45 : 1)
+   if(id==='blade')hit(cellsInRadius(x,y,b.unit*.75))
+   if(id==='vac'&&t.intake){
+    const ids=cellsInRadius(x,y,54).filter(i=>!s.cut[i]).slice(0,3)
+    hit(ids);for(const i of ids)fx('pull',0,{from:centerOf(i),to:{x:t.intake.wx,y:t.intake.wy}})
+   }
+   if(id==='fire'&&t.net.lit){
+    const r=98*t.net.ratio,w=.38+.1*t.net.ratio,ids=cone(r,w),spread=new Set(ids)
+    for(const i of ids)if(this.oil.has(i)) {
+     const q=centerOf(i)
+     for(const j of cellsInRadius(q.x,q.y,42))if(this.oil.has(j)){spread.add(j);if(!s.cut[j])A.push({...centerOf(j),kind:'spark',r:10})}
     }
-    if(this.flameTime>0){
-      const seconds=Math.min(dt,this.flameTime);this.flameTime=Math.max(0,this.flameTime-dt);
-      const indices=cellsInCone(p.x,p.y,p.angle,A.flame.range,A.flame.angle);
-      const partial=this.contact(indices,p,seconds,A.flame.power,true);
-      if(gear.embers)for(const i of partial)this.embers.set(i,1.8);
+    hit([...spread],dt*strength*1.35);fx('fire',r,{w});warm(23)
+   }
+   if(id==='oil'||id==='frost'){
+    const map=id==='oil'?this.oil:this.frost
+    for(const i of cone(115,.65))if(!s.cut[i])map.set(i,this.time+(id==='oil'?6:4))
+    fx(id,115,{w:.65})
+   }
+   if(id==='saw'||id==='laser'){
+    const r=id==='saw'?46:185*power,ids=new Set()
+    for(let d=0;d<r;d+=8)for(const i of cellsInRadius(x+d*ux,y+d*uy,id==='saw'?13:10))ids.add(i)
+    hit([...ids],dt*strength*(id==='saw'?3:1));fx(id,r);warm(id==='laser'?14:3)
+   }
+   if(id==='hammer'&&t.timer<=0){hit(cellsInRadius(x,y,85),.32);t.timer=6;A.push({kind:'ring',x,y,r:85,life:.55});warm(100)}
+   if(id==='coil'&&t.timer<=0){
+    let last=p;const ids=[]
+    for(let k=0;k<12;k++){
+     const i=cellsInRadius(last.x,last.y,k?44:90).find(i=>!s.cut[i]&&!ids.includes(i))
+     if(i===undefined)break
+     ids.push(i);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
     }
-    for(const [i,time] of this.embers){
-      if(this.state.cut[i]||time<=0){this.embers.delete(i);continue;}
-      // Lingering ember deals modest contact damage only to scorched cells.
-      this.contact([i],centerOf(i),Math.min(time,dt),.25,true);
-      this.embers.set(i,time-dt);
-    }
+    hit(ids,.25);t.timer=3
+   }
+   if((id==='boom'||id==='launcher')&&t.timer<=0){
+    this.shots.push({x,y,ux,uy,id,age:0});t.timer=id==='boom'?4:2
+   }
   }
-  helperTarget(helper,index,gear,reserved){
-    const cut=this.state.cut;
-    let target=-1;
-    if(gear.salvage&&this.state.cutCount>TOTAL_CELLS*.9)target=nearestUncut(cut,helper.x,helper.y,reserved,i=>isolated(cut,i));
-    if(target<0&&gear.routing){
-      // Divide the width into equal sectors. Fall back to the entire field.
-      const sector=i=>Math.min(gear.helpers-1,Math.floor((i%COLS)*gear.helpers/COLS))===index;
-      target=nearestUncut(cut,helper.x,helper.y,reserved,sector);
-    }
-    if(target<0)target=nearestUncut(cut,helper.x,helper.y,reserved);
-    if(target<0)target=nearestUncut(cut,helper.x,helper.y);
-    return target;
+  b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100)b.hot=true
+ }
+ step(dt,input){
+  if(this.finished)return
+  if(dt<=0)return
+  this.time+=dt
+  this.effects=this.effects.filter(e=>(e.life-=dt)>0)
+  for(const map of [this.oil,this.frost])for(const [i,t] of map)if(this.state.cut[i]||t<this.time)map.delete(i)
+  const p=this.player,d=input.direction(),target=d?{x:p.x+d.x*100,y:p.y+d.y*100}:input.pointer,reserved=new Set()
+  for(const a of this.actors){
+   a.clients=this.actors.filter(o=>o!==a&&dist(o,a)<150&&o.b.demand>o.b.supply).length
+   a.share=a.clients&&count(a.b.m,'gen')?Math.max(0,a.b.supply-a.b.demand)/a.clients:0
   }
-  tickCrew(dt,gear){
-    const p=this.player,cut=this.state.cut;
-    while(this.helpers.length<gear.helpers){
-      const i=this.helpers.length,h=mover(clamp(p.x+(i+1)*25,WORLD.margin,WORLD.width-WORLD.margin),p.y);
-      h.pulse=ABILITIES.pulse.cooldown+i*2;this.helpers.push(h);
-      // Reassign patrols if the size of the crew changes.
-      for(const helper of this.helpers)helper.target=-1;
-    }
-    const reserved=new Set();
-    for(const [index,helper] of this.helpers.entries()){
-      helper.flash=Math.max(0,helper.flash-dt);
-      if(helper.target<0||cut[helper.target]||reserved.has(helper.target))helper.target=this.helperTarget(helper,index,gear,reserved);
-      if(helper.target<0)continue;
-      reserved.add(helper.target);
-      move(helper,centerOf(helper.target),gear.helperSpeed,dt);
-      this.cut(helper,gear.helperRadius,dt,gear.helperPower);
-      if(gear.relay){
-        helper.pulse-=dt;
-        if(helper.pulse<=0){helper.pulse=ABILITIES.pulse.cooldown;helper.flash=.6;this.cut(helper,ABILITIES.pulse.radius,ABILITIES.pulse.contact,gear.helperPower);}
-      }
-    }
-    if(gear.edge){
-      if(!this.edgeBot){const start=centerOf(borderCells[0]);this.edgeBot=mover(start.x,start.y);}
-      while(this.edgeIndex<borderCells.length&&cut[borderCells[this.edgeIndex]])this.edgeIndex++;
-      if(this.edgeIndex<borderCells.length){
-        const i=borderCells[this.edgeIndex],target=centerOf(i);
-        move(this.edgeBot,target,135,dt);
-        if(Math.hypot(this.edgeBot.x-target.x,this.edgeBot.y-target.y)<1){
-          this.edgeTimer+=dt;
-          if(this.edgeTimer>=.65){this.edgeTimer=0;this.harvest([i],this.edgeBot);this.edgeIndex++;}
-        }
-      }
-    }
-    if(gear.drone){
-      if(!this.drone)this.drone=mover(p.x,p.y);
-      const d=this.drone;
-      if(d.target<0||cut[d.target]){
-        let target=-1;
-        if(gear.salvage)target=nearestUncut(cut,d.x,d.y,reserved,i=>this.state.work[i]>0);
-        if(target<0)target=nearestUncut(cut,d.x,d.y,reserved,i=>isolated(cut,i));
-        if(target<0)target=nearestUncut(cut,d.x,d.y,reserved);
-        if(target<0)target=nearestUncut(cut,d.x,d.y);
-        d.target=target;
-      }
-      if(d.target>=0){move(d,centerOf(d.target),gear.droneSpeed,dt);this.cut(d,gear.droneRadius,dt,gear.helperPower);}
-    }
+  for(const a of this.actors){
+   let dest=target
+   if(a!==p){
+    if(a.target<0||this.state.cut[a.target]||reserved.has(a.target))a.target=this.target(a,reserved)
+    if(a.target>=0)reserved.add(a.target)
+    dest=a.target>=0?centerOf(a.target):null
+    if(a.b.auto&&a.b.m.mode==='Follow'&&dist(a,p)>105)dest=p
+   }
+   if(dest&&move(a,dest,dt)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
+   pose(a.b,a,this.time)
+   if(dest)this.contact(cellsInRadius(a.x,a.y,a===p?25:a.b.unit),a,dt)
+   this.tools(a,dt,a===p&&input.flame)
   }
-  step(dt,input){
-    if(this.finished)return;
-    const gear=equipment(this.state.levels),p=this.player,cut=this.state.cut;
-    const dir=input.direction();
-    const target=dir?{x:p.x+dir.x*100,y:p.y+dir.y*100}:input.pointer;
-    if(target){
-      const bounded={x:clamp(target.x,WORLD.margin,WORLD.width-WORLD.margin),y:clamp(target.y,WORLD.margin,WORLD.height-WORLD.margin)};
-      if(move(p,bounded,gear.speed,dt)){this.state.player={x:p.x,y:p.y};this.onMove();}
-      const radius=this.playerRadius(gear);
-      this.cut(p,radius,dt,gear.playerPower,true);
-      if(gear.wings){
-        const offset=radius+ABILITIES.wings.offset,dx=Math.sin(p.angle)*offset,dy=-Math.cos(p.angle)*offset;
-        for(const sign of [-1,1])this.cut({x:p.x+dx*sign,y:p.y+dy*sign},ABILITIES.wings.radius,dt,gear.playerPower,true);
-      }
-    }
-    this.tickAbilities(dt,input,gear);
-    if(gear.rake){
-      this.rakeTimer-=dt;
-      if(this.rakeTimer<=0){this.rakeTimer=ABILITIES.rake.interval;const i=cellsInRadius(p.x,p.y,ABILITIES.rake.range).find(i=>!cut[i]&&isolated(cut,i));if(i!==undefined)this.harvest([i],centerOf(i),true);}
-    }
-    this.tickCrew(dt,gear);
-    if(claimField(this.state)){this.finished=true;this.onComplete();}
+  for(const s of this.shots){
+   const speed=s.id==='boom'&&s.age>=.65?-275:275
+   s.x+=s.ux*dt*speed;s.y+=s.uy*dt*speed;s.age+=dt
+   this.contact(cellsInRadius(s.x,s.y,17),s,dt*2)
   }
+  this.shots=this.shots.filter(s=>s.age<1.3)
+  if(claimField(this.state)){this.finished=true;this.onComplete()}
+ }
 }

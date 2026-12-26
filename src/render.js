@@ -1,5 +1,6 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS, ABILITIES, fieldConfig, equipment } from './config.js?v=0.5.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.5.0';
+import { machineArt,effect,sprite } from './art.js?v=0.6.0';
+import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig } from './config.js?v=0.6.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.6.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -129,72 +130,15 @@ export class Renderer {
       else this.labels.push({x:actor.x,y:actor.y-18,value:result.earnings,life:1,lucky:result.lucky>0});
     }
   }
-  drawMower(actor,radius,helper=false){
-    const ctx=this.ctx,x=actor.x,y=actor.y;
-    ctx.save();ctx.translate(x,y);
-    ctx.strokeStyle=helper?'#e9eb9b40':'#f4fbd19d';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);
-    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    ctx.rotate(actor.angle+Math.PI/2);
-    const size=helper?.72:1;ctx.scale(size,size);
-    ellipse(ctx,2,5,21,24,'#1c362650');
-    // Wheels, cutting deck, chassis, central engine and handle.
-    for(const [wx,wy] of [[-16,-11],[16,-11],[-16,11],[16,11]]){
-      round(ctx,wx-4,wy-6,8,12,2,'#26392b');line(ctx,wx-2,wy-3,wx+2,wy-3,'#526152',1.1);line(ctx,wx-2,wy+1,wx+2,wy+1,'#526152',1.1);
-    }
-    round(ctx,-15,-19,30,38,7,'#263c31');
-    round(ctx,-13,-18,26,34,6,helper?'#d9b966':'#e6b958');
-    round(ctx,-11,-16,22,6,3,'#f3d683');
-    round(ctx,-8,-7,16,19,4,'#44483b');
-    round(ctx,-6,-5,12,14,3,'#7c8470');
-    for(let i=0;i<3;i++)line(ctx,-4,i*3-2,4,i*3-2,'#394d3e',1);
-    ellipse(ctx,5,10,3,3,'#dfd9b7');
-    if(!helper){
-      line(ctx,-10,12,-9,25,'#222e26',2.5);
-      line(ctx,10,12,9,25,'#222e26',2.5);
-      line(ctx,-9,25,9,25,'#e3e5b3',3);
-    }else{
-      ellipse(ctx,0,-12,2.5,2.5,'#e8ff91');
-    }
-    ctx.restore();
-  }
   frame(sim,dt,camera){
     const ctx=this.ctx,{x,y,width,height}=camera;
     ctx.setTransform(this.canvas.width/width,0,0,this.canvas.height/height,-x*this.canvas.width/width,-y*this.canvas.height/height);
     ctx.drawImage(this.ground,x,y,width,height,x,y,width,height);
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
-    const gear=equipment(this.state.levels);
     if(!sim.finished){
-      for(const helper of sim.helpers){
-        this.drawMower(helper,gear.helperRadius,true);
-        if(helper.flash>0)this.pulse(helper,ABILITIES.pulse.radius,helper.flash,'#a8e8d5');
-      }
-      if(sim.edgeBot){
-        const e=sim.edgeBot;this.drawMower(e,14,true);
-        ellipse(ctx,e.x,e.y-5,4,4,'#a3ddd5');
-      }
-      const p=sim.player,radius=sim.playerRadius(gear);
-      if(gear.wings){
-        const offset=radius+ABILITIES.wings.offset,dx=Math.sin(p.angle)*offset,dy=-Math.cos(p.angle)*offset;
-        for(const sign of [-1,1]){
-          const x=p.x+dx*sign,y=p.y+dy*sign;
-          line(ctx,p.x,p.y,x,y,'#485743',7);
-          ellipse(ctx,x,y,16,16,'#283e31');ellipse(ctx,x,y,13,13,'#c8d6a2');
-          ctx.save();ctx.translate(x,y);ctx.rotate(performance.now()/90*sign);line(ctx,-12,0,12,0,'#526747',3);line(ctx,0,-12,0,12,'#526747',3);ctx.restore();
-        }
-      }
-      if(sim.drone){
-        const d=sim.drone;ellipse(ctx,d.x+4,d.y+9,17,11,'#1d342a55');
-        for(const dx of [-13,13])for(const dy of [-10,10]){line(ctx,d.x,d.y,d.x+dx,d.y+dy,'#d7e8d5',3);ellipse(ctx,d.x+dx,d.y+dy,7,5,'#b8d5cf99');ellipse(ctx,d.x+dx,d.y+dy,2,2,'#26392b');}
-        round(ctx,d.x-8,d.y-7,16,14,4,'#afd7ce');ellipse(ctx,d.x,d.y,3,3,'#ecf5ac');
-      }
-      if(sim.flameTime>0)this.drawFlame(p,sim.flameTime);
-      for(const [i,time] of sim.embers){
-        if(this.state.cut[i])continue;
-        const c=centerOf(i);ctx.save();ctx.globalAlpha=Math.min(.85,time);ellipse(ctx,c.x,c.y,4,4,'#e99545');ellipse(ctx,c.x-1,c.y-2,2,2,'#ffec9b');ctx.restore();
-      }
-      this.drawMower(p,radius);
-      if(sim.overdriveTime>0){ctx.strokeStyle='#ffeb99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.stroke();}
-      if(sim.sweepFlash>0)this.pulse(sim.sweepOrigin??p,ABILITIES.sweep.radius,sim.sweepFlash,'#fff4ae');
+      for(const e of sim.effects)effect(ctx,e)
+      for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,27,0,sim.time)
+      for(const a of sim.actors)machineArt(ctx,a.b,sim.time)
     }
     for(const p of this.particles){
       p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*3);p.vy+=65*dt;p.angle+=p.spin*dt;
@@ -208,19 +152,6 @@ export class Renderer {
     this.labels=this.labels.filter(p=>p.life>0);
     this.drawMinimap(sim,camera);
   }
-  pulse(origin,radius,flash,color){
-    const ctx=this.ctx;ctx.save();ctx.globalAlpha=flash/.6;ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(origin.x,origin.y,radius*(1-flash/.8),0,Math.PI*2);ctx.stroke();ctx.restore();
-  }
-  drawFlame(p,time){
-    // Stylized simulated flame cone; its bounds match the actual contact area.
-    const ctx=this.ctx,A=ABILITIES.flame,t=performance.now()/100;
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);
-    const gradient=ctx.createRadialGradient(0,0,4,0,0,A.range);
-    gradient.addColorStop(0,'#fff7b5ee');gradient.addColorStop(.4,'#ffbf57bb');gradient.addColorStop(1,'#ed6b2b08');
-    ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,A.range,-A.angle,A.angle);ctx.closePath();ctx.fill();
-    for(let i=0;i<19;i++){const f=(i/19+t*.12)%1,r=15+f*(A.range-15),a=Math.sin(i*2.39+t)*A.angle*.86;ctx.globalAlpha=(1-f)*.85;ellipse(ctx,Math.cos(a)*r,Math.sin(a)*r,9*(1-f)+2,4*(1-f)+1,i%3?'#ffc069':'#fff5b4');}
-    ctx.restore();
-  }
   drawMinimap(sim,camera){
     if(!this.minimap)return;
     const c=this.minimap,ctx=c.getContext('2d'),w=c.width,h=c.height;
@@ -230,8 +161,7 @@ export class Renderer {
     ctx.fillStyle='#fff2b314';ctx.fillRect(camera.x*sx,camera.y*sy,camera.width*sx,camera.height*sy);
     ctx.strokeStyle='#fff5cd';ctx.lineWidth=1.5;ctx.strokeRect(camera.x*sx+.5,camera.y*sy+.5,Math.min(w-1,camera.width*sx),Math.min(h-1,camera.height*sy));
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');
-    if(sim.drone)ellipse(ctx,sim.drone.x*sx,sim.drone.y*sy,2,2,'#a8e7df');
-    if(sim.edgeBot)ellipse(ctx,sim.edgeBot.x*sx,sim.edgeBot.y*sy,2,2,'#a8e7df');
+
     ellipse(ctx,sim.player.x*sx,sim.player.y*sy,3,3,'#fff7dd');
   }
 }

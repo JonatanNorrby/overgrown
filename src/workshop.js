@@ -1,0 +1,201 @@
+import {parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.6.0'
+import {sprite,machineArt} from './art.js?v=0.6.0'
+import {newState} from './state.js?v=0.6.0'
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
+function el(tag,text,parent,click){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node)
+ if(click)node.onclick=click
+ return node
+}
+export function prestige(s){
+ if(!s.stats.fields)throw Error('Finish a field first.')
+ const next=newState(),g=s.garage
+ next.settings={...s.settings}
+ Object.assign(next.garage,{stars:g.stars+s.stats.fields,tech:[...g.tech],plans:structuredClone(g.plans),runs:g.runs+1})
+ return next
+}
+export class Workshop{
+ constructor(get,commit,replace){
+  Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Tools',index:0,id:'blade',r:0})
+  const grid=this.grid
+  $('coverage').onchange=()=>this.draw()
+  $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
+  $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
+  $('rotate').onclick=()=>this.rotate()
+  $('remove').onclick=()=>{if(this.selected)this.erase(this.selected);else{this.id=null;this.draw('Tap a tile to return it to inventory.')}}
+  $('clear-build').onclick=()=>this.edit(m=>m.tiles=[])
+  $('undo').onclick=()=>{if(this.last){this.get().garage=this.last.g;this.get().coins=this.last.coins;this.last=null;this.commit();this.open()}}
+  window.addEventListener('keydown',e=>{if($('upgrade-menu').open&&e.key.toLowerCase()==='r'&&!e.target.matches('input,select')&&!e.ctrlKey&&!e.metaKey)this.rotate()})
+  grid.onpointermove=e=>{
+   if(!this.drag&&e.pointerType!=='mouse')return
+   if(!this.id&&!this.drag)return
+   const p=this.pos(e);if(this.ghost&&key(p)===key(this.ghost))return;this.ghost=p;this.draw($('notice').textContent)
+  }
+  grid.onpointerleave=()=>{this.ghost=null;this.draw($('notice').textContent)}
+  grid.onpointercancel=()=>{this.drag=null;this.ghost=null;this.draw()}
+  grid.oncontextmenu=e=>{e.preventDefault();this.erase(this.pos(e))}
+  grid.onpointerdown=e=>{
+   if(e.button!==0)return
+   const p=this.pos(e);this.drag=this.at(p);grid.setPointerCapture(e.pointerId)
+  }
+  grid.onpointerup=e=>{
+   if(e.button!==0)return
+   const p=this.pos(e),t=this.drag;this.drag=null;this.ghost=null
+   if(t&&key(p)!==key(t))this.edit(m=>Object.assign(m.tiles.find(a=>key(a)===key(t)),p))
+   else this.place(p)
+  }
+  grid.ondragover=e=>e.preventDefault()
+  grid.ondrop=e=>{e.preventDefault();this.place(this.pos(e))}
+ }
+ get g(){return this.get().garage}
+ get m(){return this.g.fleet[this.index]}
+ pos(e){
+  const r=this.grid.getBoundingClientRect(),n=size(this.m)
+  return {x:Math.floor((e.clientX-r.left)/r.width*n)-Math.floor(n/2),y:Math.floor((e.clientY-r.top)/r.height*n)-Math.floor(n/2)}
+ }
+ at(p){return this.m.tiles.find(t=>key(t)===key(p))}
+ open(){
+  if(!this.m)this.index=0
+  this.last=null;this.selected=null;this.ghost=null;this.render()
+ }
+ edit(fn,ask=false){
+  try{
+   const m=structuredClone(this.m);fn(m)
+   const cost=refit(this.get(),this.index,m)
+   if(ask&&!confirm('Fit this blueprint for '+fmt(cost)+' coins? Replaced parts return to storage.'))return
+   if(count(m,'bay')<count(this.m,'bay')&&!confirm('Recall the last drone(s) and store their parts?'))return
+   const previous={g:structuredClone(this.g),coins:this.get().coins}
+   refit(this.get(),this.index,m,true);this.last=previous;this.selected=null
+   this.commit();this.render(cost?'Installed for '+fmt(cost)+' coins.':'Build updated.')
+  }catch(e){this.draw(e.message)}
+ }
+ erase(p){
+  if(!this.at(p))return
+  this.edit(m=>{
+   m.tiles=m.tiles.filter(t=>key(t)!==key(p))
+   do{
+    m.tiles=graph(m).tree.slice(1).map(({x,y,r,id})=>({x,y,r,id}))
+    const limit=(size(m)-1)/2
+    m.tiles=m.tiles.filter(t=>Math.max(Math.abs(t.x),Math.abs(t.y))<=limit-(t.id==='extension'?1:0))
+   }while(graph(m).left.size||m.tiles.some(t=>Math.max(Math.abs(t.x),Math.abs(t.y))>(size(m)-1)/2-(t.id==='extension'?1:0)))
+  })
+ }
+ place(p){
+  if(!p.x&&!p.y){this.selected=null;this.draw('Center deck · choose a part, then tap a neighboring tile.');return}
+  if(!this.id)return this.erase(p)
+  const t=this.at(p)
+  if(t){this.selected=t;this.draw(parts[t.id].name+' selected. Rotate, remove, or drag to move.');return}
+  this.edit(m=>m.tiles.push({...p,r:this.r,id:this.id}))
+ }
+ rotate(){
+  if(this.selected)this.edit(m=>{const t=m.tiles.find(v=>key(v)===key(this.selected));t.r=(t.r+1)%4})
+  else{this.r=(this.r+1)%4;this.draw()}
+ }
+ render(msg){
+  const fleet=$('fleet'),program=$('program'),nav=$('categories')
+  fleet.replaceChildren();program.replaceChildren();nav.replaceChildren()
+  this.g.fleet.forEach((m,i)=>el('option',frames[m.type][0]+(i?' #'+i:''),fleet).value=i)
+  fleet.value=this.index
+  for(const mode of modes)el('option',mode,program)
+  program.value=this.m.mode;program.hidden=!this.index;program.disabled=!count(this.m,'cpu')
+  program.title='Add a control unit to program this machine'
+  $('undo').disabled=!this.last
+  for(const tab of ['Tools','Frames','Support','Fleet','Plans','Prestige']){
+   const b=el('button',tab,nav,()=>{this.tab=tab;this.render();$('catalog').scrollTop=0})
+   b.classList.toggle('active',this.tab===tab)
+  }
+  this.list();this.draw(msg)
+ }
+ list(){
+  const c=$('catalog'),g=this.g,s=this.get(),y=c.scrollTop;c.replaceChildren()
+  const note=text=>el('p',text,c)
+  const row=(id,title,desc,cost,click)=>{
+   const b=el('button','',c,click);b.className='part-row'
+   const icon=el('canvas','',b);icon.width=icon.height=48;sprite(icon.getContext('2d'),id,24,24,48)
+   const info=el('div','',b);el('strong',title,info);el('small',desc,info)
+   el('span',cost,b).className='price';return b
+  }
+  if(this.tab==='Fleet'){
+   note('Buy chassis here. A drone bay launches its own editable drone. Select a machine above the grid to customize it.')
+   for(const [id,[name,n,weight,speed,cost,tech]] of Object.entries(frames)){
+    if(!cost)continue
+    const locked=tech&&!g.tech.includes(tech),main=['industrial','tractor'].includes(id)
+    const b=row(id,name,n+' × '+n+' · '+weight+' load · '+speed+' speed',locked?'Research':'✦ '+fmt(cost),()=>{
+     if(s.coins<cost)return this.draw('Not enough coins.')
+     if(main){
+      if(!confirm('Replace your main chassis? Mounted parts return to inventory and drones are recalled.'))return
+      refit(s,0,machine(g.fleet[0].type),true);g.fleet[0]=machine(id);this.index=0
+     }else{
+      if(g.fleet.length>=32)return this.draw('Fleet full.')
+      this.index=g.fleet.push(machine(id))-1
+     }
+     s.coins-=cost;this.commit();this.open()
+    })
+    b.disabled=!!locked||(main&&frames[g.fleet[0].type][1]>=n)
+   }
+  }else if(this.tab==='Plans'){
+   note('Save the current machine. Rebuild on a matching chassis using stored parts first. Plans survive prestige.')
+   const name=el('input','',c);name.placeholder='Blueprint name';name.maxLength=36
+   el('button','Save blueprint',c,()=>{
+    if(g.plans.length>=50)return this.draw('Limit of 50 blueprints.')
+    g.plans.push({...structuredClone(this.m),name:name.value.trim()||'Design '+(g.plans.length+1)});this.last=null;this.commit();this.render('Blueprint saved.')
+   })
+   g.plans.forEach((m,i)=>{
+    let price
+    try{price='✦ '+fmt(refit(s,this.index,m))}catch(e){price=e.message}
+    const b=row(m.type,m.name,frames[m.type][0]+' · '+m.tiles.length+' parts',price,()=>this.edit(d=>{d.tiles=structuredClone(m.tiles);d.mode=m.mode},true))
+    b.disabled=!price.startsWith('✦')
+    el('button','Delete '+m.name,c,()=>{if(confirm('Delete this blueprint?')){g.plans.splice(i,1);this.last=null;this.commit();this.render()}})
+   })
+  }else if(this.tab==='Prestige'){
+   el('h3','★ '+g.stars+' research stars · Run '+(g.runs+1),c)
+   note('Earn one star per completed field. Prestige starts over with a starter mower. Coins, parts and fleet reset. Research, blueprints and settings stay.')
+   el('button','Prestige for '+s.stats.fields+' ★',c,()=>{if(confirm('Start a new run? This clears coins, fields, machines and parts. You keep research and blueprints.')){this.index=0;this.replace(prestige(s))}}).disabled=!s.stats.fields
+   for(const [id,[name,cost]] of Object.entries(research)){
+    const owned=g.tech.includes(id)
+    el('button',name+' · '+(owned?'Researched':cost+' ★'),c,()=>{g.stars-=cost;g.tech.push(id);this.last=null;this.commit();this.render()}).disabled=owned||g.stars<cost
+   }
+  }else{
+   note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
+   for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
+    const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
+    const choose=()=>{this.selected=null;this.id=d.id;this.r=0;this.draw();for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
+    const b=row(d.id,d.name,d.info+' · '+d.mass+' wt · '+(d.power<0?'+':'')+(-d.power)+' W',locked?'Research':held?held+' owned':'✦ '+fmt(d.cost),choose)
+    b.disabled=!!locked;b.classList.toggle('active',this.id===d.id);b.draggable=!locked
+    b.ondragstart=e=>{if(this.id!==d.id)choose();e.dataTransfer.setData('text/plain',d.id)}
+   }
+  }
+  c.scrollTop=y
+ }
+ draw(msg){
+  const b=build(this.m,this.g.tech),n=size(this.m),ctx=this.grid.getContext('2d'),u=720/n
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#192f26';ctx.fillRect(0,0,720,720)
+  ctx.translate(360,360);ctx.scale(u/b.unit,u/b.unit)
+  pose(b,{x:0,y:0,angle:-Math.PI/2},0)
+  const unit=b.unit
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+   const x=(i-n/2)*unit,y=(j-n/2)*unit
+   ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
+  }
+  if($('coverage').checked)for(const t of b.tree){
+   const radius=({core:this.index?unit:25,blade:unit*.75,fire:98*(t.net?.ratio||0),laser:185,saw:46,hammer:85,coil:90,boom:178,launcher:355,vac:54,frost:115,oil:115})[t.id]
+   if(!radius)continue
+   const w=({fire:.38+.1*(t.net?.ratio||0),laser:.06,saw:.25,boom:.09,launcher:.05,frost:.65,oil:.65})[t.id]
+   ctx.beginPath();if(w)ctx.moveTo(t.wx,t.wy)
+   ctx.arc(t.wx,t.wy,radius,w?t.dir-w:0,w?t.dir+w:Math.PI*2);ctx.closePath()
+   ctx.fillStyle=t.id==='fire'?'#ff8b4144':'#c3ee8130';ctx.fill()
+  }
+  machineArt(ctx,b,0,true)
+  if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
+  if(this.ghost&&!this.at(this.ghost)&&(this.ghost.x||this.ghost.y)&&(this.drag||this.id)){
+   const tile=this.drag||this
+   ctx.globalAlpha=.6;sprite(ctx,tile.id,this.ghost.x*unit,this.ghost.y*unit,unit,tile.r*Math.PI/2);ctx.globalAlpha=1
+  }
+  const metrics=$('metrics');metrics.replaceChildren()
+  const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''
+  tag(n+' × '+n);tag('Load '+b.mass+'/'+b.capacity,b.mass>b.capacity);tag('Speed '+Math.round(b.speed))
+  tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Storage '+b.battery)
+  for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
+  $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')
+ }
+}

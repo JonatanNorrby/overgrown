@@ -1,10 +1,11 @@
-import { load, persist, exportSave, parseSave } from './save.js?v=0.5.0';
-import { purchase, advanceField, newState } from './state.js?v=0.5.0';
-import { Renderer } from './render.js?v=0.5.0';
-import { Simulation } from './simulation.js?v=0.5.0';
-import { Input } from './input.js?v=0.5.0';
-import { UI } from './ui.js?v=0.5.0';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.5.0';
+import {Workshop} from './workshop.js?v=0.6.0'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.6.0';
+import { advanceField, newState } from './state.js?v=0.6.0';
+import { Renderer } from './render.js?v=0.6.0';
+import { Simulation } from './simulation.js?v=0.6.0';
+import { Input } from './input.js?v=0.6.0';
+import { UI } from './ui.js?v=0.6.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.6.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -16,9 +17,8 @@ let state=loaded.state;
 let dirty=!loaded.error, uiDirty=true;
 let saveBlocked=!!loaded.error;
 const renderer=new Renderer(canvas,state,$('minimap'));
-const ui=new UI(state,id=>{
-  if(purchase(state,id)){changed();ui.refresh();save();}
-});
+const ui=new UI(state);
+const shop=new Workshop(()=>state,()=>{sim.fit();changed();ui.refresh();save()},next=>{replaceState(next);upgradeMenu.close()})
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
 },()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;});
@@ -47,14 +47,14 @@ function focusGame(){
 function toggleUpgrades(){
   if(settings.open)return;
   if(upgradeMenu.open){upgradeMenu.close();return;}
-  input.clear();ui.refresh();upgradeMenu.showModal();
+  input.clear();ui.refresh();upgradeMenu.showModal();shop.open();
   $('upgrade-toggle').setAttribute('aria-expanded','true');
 }
 $('upgrade-toggle').addEventListener('click',toggleUpgrades);
 $('upgrade-close').addEventListener('click',()=>upgradeMenu.close());
 $('resume-game').addEventListener('click',()=>upgradeMenu.close());
 upgradeMenu.addEventListener('close',()=>{
-  ui.cancelGate();
+
   $('upgrade-toggle').setAttribute('aria-expanded','false');
   if(!settings.open)focusGame();
 });
@@ -116,7 +116,7 @@ $('confirm-reset').addEventListener('click',()=>{
   const saved=replaceState(newState());hideReset();$('settings-status').textContent=!saved?'Progress reset in memory; local save unavailable.':'Progress reset. Field 1 is ready.';
   $('reset-save').focus();
 });
-for(const id of ['sweep','flame']){
+for(const id of ['flame']){
   $(id+'-button').addEventListener('click',()=>{if(!modalOpen()&&!sim.finished){input[id]=true;canvas.focus({preventScroll:true});}});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){input.clear();if(dirty)save();}});
@@ -130,13 +130,11 @@ function frame(now){
   if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),...input.consumeAbilities()});
   const camera=cameraFor(sim.player,canvas.width,canvas.height);
   renderer.frame(sim,dt,camera);
-  for(const [id,label,ready] of [['sweep','Sweep','◎ Power sweep · Space'],['flame','Flame','♨ Flamethrower · Q']]){
-    const button=$(id+'-button');
-    if(!button.hidden){const wait=Math.ceil(sim.state.timers[id]),text=wait?label+' · '+wait+'s':ready;button.disabled=wait>0;if(button.textContent!==text)button.textContent=text;}
-  }
-  const overdrive=$('overdrive-indicator');
-  overdrive.hidden=sim.overdriveTime<=0||sim.finished;
-  if(!overdrive.hidden)overdrive.textContent='⚡ Overdrive '+sim.overdriveTime.toFixed(1)+'s';
+  const b=sim.player.b
+  const label=b.tiles.length?'Power '+Math.round(b.power*100||0)+'% · Heat '+Math.round(b.heat)+'%'+(b.hot?' · Cooling':'')+(b.nets.some(n=>n.jets)?' · Fuel '+Math.round(b.nets.reduce((v,n)=>v+n.fuel,0)):''):''
+  const info=$('overdrive-indicator');info.hidden=!label||sim.finished
+  if(info.textContent!==label)info.textContent=label
+  $('flame-button').textContent=sim.player.burst>0?'Firing':'♨ Flame · Q'
   uiClock+=dt;
   if(uiDirty&&uiClock>.09){ui.refresh();uiDirty=false;uiClock=0;}
   requestAnimationFrame(frame);

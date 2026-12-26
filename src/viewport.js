@@ -1,4 +1,4 @@
-import { WORLD } from './config.js?v=0.5.0';
+import { WORLD } from './config.js?v=0.6.0';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 

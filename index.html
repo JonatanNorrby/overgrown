@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.7.0">
+  <link rel="stylesheet" href="./style.css?v=0.8.0">
 </head>
 <body>
   <div class="shell">
     <header class="hud">
       <div class="brand"><div class="brand-mark" aria-hidden="true">❋</div><h1>overgrown<span>.</span></h1></div>
       <section class="field-status" aria-label="Current field">
-        <div class="field-title"><div><p class="eyebrow" id="field-number">FIELD 01</p><h2 id="field-name">The backyard</h2></div><div class="reward"><span>Clear bonus</span><strong id="bonus">+600</strong></div></div>
-        <div class="progress-label"><div class="progress-track" role="progressbar" aria-label="Field cleared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track"><div id="progress-fill"></div></div><strong id="progress-value">0%</strong></div>
+        <div class="field-title"><div><p class="eyebrow" id="field-number">LAWN</p><h2 id="field-name">Grass ready</h2></div><div class="reward"><span>Regrowth</span><strong id="bonus">1 / 0.75 s</strong></div></div>
+        <div class="progress-label"><div class="progress-track" role="progressbar" aria-label="Standing grass" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track"><div id="progress-fill"></div></div><strong id="progress-value">0%</strong></div>
       </section>
       <div class="hud-balance"><span class="coin-symbol" aria-hidden="true">✦</span><div><span class="stat-label">Leaf coins</span><strong id="coins">0</strong></div></div>
       <div class="hud-actions">
@@ -30,20 +30,19 @@
           <div class="cargo"><strong id="bin"></strong><span id="pending"></span></div>
           <div class="bin-track"><div id="bin-fill"></div></div>
           <button hidden id="sweep" type="button">Sweep remaining</button>
-          <button id="return" type="button">Return to depot · E</button>
+          <button id="return" type="button">Return to hut · E</button>
         </div>
         <div class="map-overlay" aria-label="Minimap showing cleared grass and your position"><canvas id="minimap" width="225" height="137" aria-hidden="true"></canvas></div>
         <div class="ability-bar" aria-label="Mower abilities"><button id="flame-button" class="ability-button flame-button" type="button" hidden>♨ Flamethrower · Q</button><span id="overdrive-indicator"></span></div>
         <div class="field-hint" id="field-hint"><span class="hint-dot"></span><span id="hint-text">Move over the grass to mow</span></div>
-        <div class="completion" id="completion" hidden>
-          <div class="completion-card"><div class="completion-icon" aria-hidden="true">✿</div><h2>Beautifully done.</h2><p id="completion-text">Field restored!</p><button id="next-field" class="primary">Next field <span aria-hidden="true">→</span></button></div>
-        </div>
+        <div id="land" aria-label="Land purchases"></div>
+        <div id="warning" role="status" hidden></div>
       </section>
     </main>
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#ffad38"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Thick grass</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.7.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.8.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="shop" aria-label="Workshop">
@@ -68,12 +67,12 @@
       <label class="import-btn">Import save<input type="file" id="import-save" accept=".json,application/json"></label>
       <button type="button" id="reset-save" class="danger">Reset progress</button>
       <div id="reset-confirm" class="reset-confirm" hidden>
-        <p><strong>Start over?</strong> This permanently deletes your fields, machines, coins, blueprints and prestige research in this browser.</p>
+        <p><strong>Start over?</strong> This permanently deletes your land, machines, coins, blueprints and prestige research in this browser.</p>
         <div><button id="cancel-reset" type="button">Cancel</button><button id="confirm-reset" class="danger" type="button">Reset everything</button></div>
       </div>
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.7.0"></script>
+  <script type="module" src="./src/main.js?v=0.8.0"></script>
 </body>
 </html>

@@ -15,6 +15,9 @@ group('Frames',[
  ['wire','Power cable',100,0,0,'Low-weight electrical bridge between modules.']
 ])
 group('Harvest',[
+ ['planter','Planter',320,2,1,'Grow 2 extra grass patches per second on collected ground anywhere on the lawn.'],
+ ['water','Irrigator',850,2,1,'Double each adjacent planter’s output. One irrigator can serve several planters.'],
+ ['seed','Seed hopper',1250,3,0,'Add 3 patches per second to every adjacent planter, before irrigation.'],
  ['rake','Grass rake',220,1,0,'Sweep loose clippings within 48 units of this tile. Try mounting it behind the mower.'],
  ['bin','Grass hopper',450,3,0,'Add 400 spaces to the shared bin, even on a helper.'],
  ['vac','Vacuum',1650,3,2,'Suction collects loose clippings within 108 units. Works anywhere on the frame.'],
@@ -123,13 +126,17 @@ export function build(m,tech=[]){
  let mass=0,supply=m.type==='drone'?2:4,demand=0
  for(const t of tiles){
    const d=parts[t.id];mass+=d.mass;supply+=Math.max(0,-d.power);demand+=Math.max(0,d.power)
+   if(t.id==='planter'){
+     const adjacent=tiles.filter(v=>near(v,t))
+     t.rate=(2+3*adjacent.filter(v=>v.id==='seed').length)*(adjacent.some(v=>v.id==='water')?2:1)
+   }
    t.cooled=tiles.some(v=>v.id==='cool'&&near(v,t));t.timer=0
 
  }
  const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&tiles.some(v=>near(v,t)&&parts[v.id].mass>=4)).length
  const speed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)/ (1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
- return {tree,tiles,nets,mass,supply,demand,capacity,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:m.type==='drone'?15:['robot','advanced'].includes(m.type)?18:23}
+ return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:m.type==='drone'?15:['robot','advanced'].includes(m.type)?18:23}
 }
 export function pose(b,a,time){
  const base=a.angle+Math.PI/2

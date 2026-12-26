@@ -1,28 +1,22 @@
-import {VERSION,TOTAL_CELLS,fieldConfig} from './config.js?v=0.7.0'
+import {bounds} from './lawn.js?v=0.8.0'
+import {VERSION} from './config.js?v=0.8.0'
 const $=id=>document.getElementById(id),fmt=new Intl.NumberFormat('en-US')
 export class UI{
  constructor(state){this.state=state;$('version').textContent=VERSION}
  refresh(){
-    const state=this.state,stage=fieldConfig(state.fieldIndex);
+    const state=this.state,box=bounds(state.land);
     $('coins').textContent=fmt.format(state.coins);
     $('menu-coins').textContent='✦ '+fmt.format(state.coins);
-    $('field-number').textContent='FIELD '+String(state.fieldIndex+1).padStart(2,'0')+(stage.challenge?' · CHALLENGE':'');
-    $('field-number').classList.toggle('challenge',stage.challenge);
-    $('field-name').textContent=stage.name;
-    $('field-description').textContent=stage.description;
-    $('game-panel').classList.toggle('challenge-field',stage.challenge);
-    $('dense-legend').hidden=state.fieldIndex===0;
-    $('bonus').textContent='+'+fmt.format(state.bonusClaimed && state.claimedBonus!==null ? state.claimedBonus : stage.bonus);
-    const count=state.cutCount;
-    const percentage=count===TOTAL_CELLS?100:Math.floor(count/TOTAL_CELLS*100);
+    $('field-number').textContent=box.cols+' × '+box.rows+' LAWN'
+    $('field-name').textContent=fmt.format(box.total-state.cutCount)+' ready'
+    $('dense-legend').hidden=!state.land.some(Boolean)
+    const percentage=Math.floor((box.total-state.cutCount)/box.total*100)
     $('progress-value').textContent=percentage+'%';
     $('progress-fill').style.width=percentage+'%';
     $('progress-track').setAttribute('aria-valuenow',percentage);
-    $('field-hint').classList.toggle('gone',count>0);
-    $('hint-text').textContent=stage.challenge?'Hold over thick grass to clear it':'Mow with WASD or drag. Loop back to collect.';
-    $('flame-button').hidden=state.bonusClaimed||!state.garage.fleet[0].tiles.some(t=>t.id==='fire')
-    $('completion').hidden=!state.bonusClaimed;
-    if(state.bonusClaimed)$('completion-text').textContent=state.claimedBonus===null?'You cleared every patch!':'You cleared every patch and earned '+fmt.format(state.claimedBonus)+' bonus leaf coins.';
+    $('field-hint').classList.toggle('gone',state.stats.grass>0)
+    $('hint-text').textContent='Mow with WASD or drag. Drive to a fence to expand.'
+    $('flame-button').hidden=!state.garage.fleet[0].tiles.some(t=>t.id==='fire')
   }
   saveStatus(ok, saveloadError=false){
     $('save-status').textContent=ok?'● Progress saved':saveloadError?'● Save could not load':'● Save unavailable';

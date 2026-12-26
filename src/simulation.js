@@ -1,24 +1,45 @@
-import {DEPOT,atDepot,WORLD,TOTAL_CELLS,fieldConfig} from './config.js?v=0.7.0'
-import {cellsInRadius,cellsInCone,centerOf,nearestUncut,densePatch,isolated,borderCells} from './field.js?v=0.7.0'
-import {binSize,build,pose,count} from './parts.js?v=0.7.0'
-import {collect,unload,cutCells,claimField} from './state.js?v=0.7.0'
-const bound=(n,max)=>Math.max(WORLD.margin,Math.min(max-WORLD.margin,n))
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.8.0'
+import {DEPOT,atDepot,TOTAL_CELLS,terrain,lawnStyle} from './config.js?v=0.8.0'
+import {cellsInRadius,cellsInCone,centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.8.0'
+import {binSize,build,pose,count} from './parts.js?v=0.8.0'
+import {collect,unload,cutCells} from './state.js?v=0.8.0'
+const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-function move(a,t,dt){
- const x=bound(t.x,WORLD.width)-a.x,y=bound(t.y,WORLD.height)-a.y,d=Math.hypot(x,y)
+function move(a,t,dt,box){
+ const x=bound(t.x,box.left,box.right)-a.x,y=bound(t.y,box.top,box.bottom)-a.y,d=Math.hypot(x,y)
  if(d<.1)return false
  const f=Math.min(1,dt*a.b.speed/d)
  a.x+=x*f;a.y+=y*f;a.angle=Math.atan2(y,x);return true
 }
 export class Simulation{
- constructor(state,onCut,onComplete,onWork=()=>{},onMove=()=>{},onHarvest=()=>{}){
-  Object.assign(this,{state,onCut,onComplete,onWork,onMove,onHarvest});this.reset()
+ constructor(state,onCut,onGrow=()=>{},onWork=()=>{},onMove=()=>{},onHarvest=()=>{}){
+  Object.assign(this,{state,onCut,onGrow,onWork,onMove,onHarvest});this.reset()
  }
  reset(){
   this.sweeping=false;this.returning=false;this.landing=new Map();this.picked=[];this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
-  this.finished=this.state.bonusClaimed;this.stage=fieldConfig(this.state.fieldIndex)
-  this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(this.stage,this.state.seed,i))
+  this.resize();this.stage=lawnStyle
+  this.dense=Array.from({length:TOTAL_CELLS},(_,i)=>densePatch(terrain(i),this.state.seed,i))
   this.actors=[];this.fit()
+ }
+ resize(){
+  this.box=bounds(this.state.land);this.border=perimeter(this.box)
+  this.soil=[];this.rate=1/growthSeconds
+  for(let i=0;i<TOTAL_CELLS;i++)if(this.state.cut[i]&&!this.state.loose[i]&&growable(this.box,i))this.soil.push(i)
+  for(const a of this.actors||[])a.edge=0
+ }
+ grow(dt){
+  const s=this.state
+  this.rate=this.actors.reduce((sum,{b})=>sum+(b.hot?0:b.planting*b.power),1/growthSeconds)
+  if(!this.soil.length){s.growth=0;return}
+  s.growth+=dt*this.rate
+  const ids=[]
+  while(s.growth>=1&&this.soil.length){
+   const j=Math.floor(Math.random()*this.soil.length),i=this.soil[j]
+   this.soil[j]=this.soil.at(-1);this.soil.pop()
+   s.cut[i]=0;s.cutCount--;s.growth--;ids.push(i)
+  }
+  if(!this.soil.length)s.growth=0
+  if(ids.length)this.onGrow(ids)
  }
  fit(){
   const g=this.state.garage
@@ -49,8 +70,8 @@ export class Simulation{
   if(!s.looseCount||s.cargo.length>=this.limit)return
   for(const i of cellsInRadius(x,y,r)){
    if(!fresh&&this.landing.has(i))continue
-   if(collect(s,i,this.limit,this.stage)){
-    this.landing.delete(i);this.picked.push(i)
+   if(collect(s,i,this.limit)){
+    this.landing.delete(i);this.picked.push(i);this.soil.push(i)
     if(s.settings.effects&&r>40)this.effects.push({kind:'pull',from:centerOf(i),to:{x,y},life:.12})
    }
   }
@@ -72,6 +93,7 @@ export class Simulation{
  target(a,reserved){
   const cut=this.state.cut,b=a.b,mode=b.auto?b.m.mode:'Nearest'
   let i=-1
+  const borderCells=this.border
   if(mode==='Perimeter'){
    while(a.edge<borderCells.length&&cut[borderCells[a.edge]])a.edge++
    i=borderCells[a.edge]??-1
@@ -98,7 +120,7 @@ export class Simulation{
   b.power=power
   b.heat=Math.max(0,b.heat-(b.hot?18:7)*dt)
   if(b.heat<=25)b.hot=false
-  if(trigger)a.burst=1.6
+  if(trigger&&!b.hot)a.burst=1.6
   a.burst=Math.max(0,a.burst-dt)
   const auto=b.auto||a!==this.player
   let heat=0
@@ -162,10 +184,10 @@ export class Simulation{
     this.shots.push({x,y,ux,uy,id,age:0});t.timer=id==='boom'?4:2
    }
   }
-  b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100)b.hot=true
+  b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100){b.hot=true;a.burst=0;for(const n of b.nets)n.lit=false}
  }
  step(dt,input){
-  if(this.finished)return
+
   if(dt<=0)return
   this.time+=dt
   for(const [i,t] of this.landing)if(this.time>=t)this.landing.delete(i)
@@ -182,7 +204,7 @@ export class Simulation{
   }
   for(const a of this.actors){
    let dest=this.returning?DEPOT:target
-   const sweeping=a===p?this.sweeping:(s.cutCount===TOTAL_CELLS||a.b.auto&&a.b.m.mode==='Collect')
+   const sweeping=a===p?this.sweeping:(s.cutCount===this.box.total||a.b.auto&&a.b.m.mode==='Collect')
    if(sweeping)dest=this.scavenger(a,claimed)
    else if(a!==p){
     if(a.target<0||this.state.cut[a.target]||reserved.has(a.target))a.target=this.target(a,reserved)
@@ -190,7 +212,7 @@ export class Simulation{
     dest=a.target>=0?centerOf(a.target):null
     if(a.b.auto&&a.b.m.mode==='Follow'&&dist(a,p)>105)dest=p
    }
-   if(dest&&move(a,dest,dt)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
+   if(dest&&move(a,dest,dt,this.box)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
    pose(a.b,a,this.time)
    if(dest&&!sweeping&&!(a===p&&this.returning))this.contact(cellsInRadius(a.x,a.y,a===p?25:a.b.unit),a,dt)
    this.tools(a,dt,a===p&&input.flame)
@@ -211,6 +233,6 @@ export class Simulation{
   if(atDepot(p))this.returning=false
   const paid=unload(s)
   if(this.picked.length||paid){this.onHarvest(this.picked,paid);this.picked=[]}
-  if(claimField(this.state)){this.finished=true;this.onComplete()}
+  this.grow(dt)
  }
 }

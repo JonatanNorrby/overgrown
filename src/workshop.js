@@ -1,6 +1,6 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.7.0'
-import {sprite,machineArt} from './art.js?v=0.7.0'
-import {newState} from './state.js?v=0.7.0'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.8.0'
+import {sprite,machineArt} from './art.js?v=0.8.0'
+import {prestigeStars,newState} from './state.js?v=0.8.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -8,10 +8,10 @@ function el(tag,text,parent,click){
  return node
 }
 export function prestige(s){
- if(!s.stats.fields)throw Error('Finish a field first.')
+ if(!prestigeStars(s))throw Error('Sell 2,500 clippings first.')
  const next=newState(),g=s.garage
  next.settings={...s.settings}
- Object.assign(next.garage,{stars:g.stars+s.stats.fields,tech:[...g.tech],plans:structuredClone(g.plans),runs:g.runs+1})
+ Object.assign(next.garage,{stars:g.stars+prestigeStars(s),tech:[...g.tech],plans:structuredClone(g.plans),runs:g.runs+1})
  return next
 }
 export class Workshop{
@@ -149,14 +149,14 @@ export class Workshop{
    })
   }else if(this.tab==='Prestige'){
    el('h3','★ '+g.stars+' research stars · Run '+(g.runs+1),c)
-   note('Earn one star per completed field. Prestige starts over with a starter mower. Coins, parts and fleet reset. Research, blueprints and settings stay.')
-   el('button','Prestige for '+s.stats.fields+' ★',c,()=>{if(confirm('Start a new run? This clears coins, fields, machines and parts. You keep research and blueprints.')){this.index=0;this.replace(prestige(s))}}).disabled=!s.stats.fields
+   note('Earn one star per 2,500 clippings sold. Sold this run · '+fmt(s.sold)+'. Prestige starts over with a starter mower. Land, coins, parts and fleet reset. Research, blueprints and settings stay.')
+   el('button','Prestige for '+prestigeStars(s)+' ★',c,()=>{if(confirm('Start a new run? This clears coins, land, machines and parts. You keep research and blueprints.')){this.index=0;this.replace(prestige(s))}}).disabled=!prestigeStars(s)
    for(const [id,[name,cost]] of Object.entries(research)){
     const owned=g.tech.includes(id)
     el('button',name+' · '+(owned?'Researched':cost+' ★'),c,()=>{g.stars-=cost;g.tech.push(id);this.last=null;this.commit();this.render()}).disabled=owned||g.stars<cost
    }
   }else{
-   if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the north depot to sell. A control unit enables Collect mode on helpers.')
+   if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
    else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
@@ -196,6 +196,8 @@ export class Workshop{
   const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''
   tag(n+' × '+n);tag('Load '+b.mass+'/'+b.capacity,b.mass>b.capacity);tag('Speed '+Math.round(b.speed))
   tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
+  if(b.planting)tag('Growth +'+b.planting+'/s')
+  if(b.tiles.some(t=>['seed','water'].includes(t.id))&&!b.planting)tag('Needs planter',true)
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')
  }

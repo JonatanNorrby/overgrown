@@ -2,13 +2,13 @@
 
 [Play in your browser](https://jonatannorrby.github.io/overgrown/)
 
-Move with WASD, arrows, your pointer or a touch drag. Every fifth field has more dense grass. Golden clovers pay triple. Open Workshop with U and deploy with U, Escape or Deploy. The simulation pauses in the menus.
+Move with WASD, arrows, your pointer or a touch drag. Start on a 50 × 30 lawn. Drive to any fence to buy up to two strips per side. The outer strips pay double then triple, with more dense grass. Click or drag to leave the fence. Golden clovers pay triple. Open Workshop with U and deploy with U, Escape or Deploy. The simulation pauses in the menus.
 
 ## Harvest
 
-Cut grass lands as orange piles. Double back to gather it into the shared fleet bin. A full bin leaves new clippings on the ground. Drive the main mower into the yellow north depot or use E to drive there automatically. Steering cancels the trip. Only delivery pays. Once mowing reaches 100%, use Sweep remaining to gather leftovers, then deliver the final load for the bonus.
+Cut grass lands as orange piles. Double back to gather it into the shared fleet bin. A full bin leaves new clippings on the ground. Drive the main mower into the central hut or use E to drive there automatically. Steering cancels the trip. Only delivery pays. Sweep piles gathers loose clippings. One random collected patch regrows every 0.75 seconds of active play. A planter adds 2 patches per second. Each touching seed hopper adds 3 more and an adjacent irrigator doubles that planter’s output. Power shortages reduce output and overheating pauses it.
 
-Fit a rear rake for a wider pickup path, a catcher chute close to a cutter for immediate collection, or a powered vacuum for long reach. Hoppers add 400 slots each, doubled when touching a baler. Helpers with a control unit can focus on collection. All helpers gather leftovers after mowing finishes. Loose grass and cargo persist in saves. Previously paid grass stays paid.
+Fit a rear rake for a wider pickup path, a catcher chute close to a cutter for immediate collection, or a powered vacuum for long reach. Hoppers add 400 slots each, doubled when touching a baler. Helpers with a control unit can focus on collection. All helpers gather leftovers when no standing grass remains. Loose grass and cargo persist in saves. Previously paid grass stays paid.
 
 ## Workshop
 
@@ -18,9 +18,9 @@ Select a part and tap a free side of the chassis or a mounted tile. Drag to repo
 * Attach a tank to the front, then a flamethrower ahead of it. Press Q or the flame button for a burst. Edge-adjacent tanks, pipes, splitters and jets form fuel networks. Two tanks boost one jet to about 168% range. Two jets sharing one tank get about 59% each. Fuel regenerates. Pair oil with fire, or frost with a saw.
 * Power travels across the entire connected frame. Underpowered tools skip cycles. Generators share surplus with nearby machines. Batteries store spare power and capacitors boost tool output periodically. Heat can temporarily stop tools. Cooling units work on adjacent cells. More mass slows the machine, especially past its load rating.
 * Buy helpers or larger main chassis in Fleet. Each mounted drone bay on the main mower deploys a drone. Pick a machine from the selector to build on it. Control units enable custom robot behavior and automatic aiming. Removing a bay recalls the last drone and stores its parts. Fleet limit is 32 machines including the player.
-* Save up to 50 named, single-machine blueprints. Apply on matching chassis, paying for missing parts. Prestige grants one research star per completed field. You keep plans, settings and research, and restart without coins, parts or helpers. Full reset also wipes research and plans.
+* Save up to 50 named, single-machine blueprints. Apply on matching chassis, paying for missing parts. Prestige grants one research star per 2,500 clippings sold, plus credit for past completed fields. You keep plans, settings and research, and restart without coins, land expansions, parts or helpers. Full reset also wipes research and plans.
 
-Local saves and JSON exports include builds. Saves from versions 0.1–0.5 retain field progress and refund their upgrades using the previous release prices. Transient heat, fuel, projectiles, and helper positions reset on field load. No offline income.
+Local saves and JSON exports include builds. Saves from versions 0.1–0.5 retain field progress and refund their upgrades using the previous release prices. On first migration, any loose grass outside the starter plot or under the hut goes into the bin at its old value. Transient heat, fuel, projectiles, and helper positions reset on field load. No offline income.
 
 ## Development
 

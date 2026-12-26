@@ -1,12 +1,13 @@
-import {DEPOT,atDepot,TOTAL_CELLS} from './config.js?v=0.7.0'
-import {Workshop} from './workshop.js?v=0.7.0'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.7.0';
-import { advanceField, newState } from './state.js?v=0.7.0';
-import { Renderer } from './render.js?v=0.7.0';
-import { Simulation } from './simulation.js?v=0.7.0';
-import { Input } from './input.js?v=0.7.0';
-import { UI } from './ui.js?v=0.7.0';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.7.0';
+import {edgeOffers,expand} from './lawn.js?v=0.8.0'
+import {atDepot} from './config.js?v=0.8.0'
+import {Workshop} from './workshop.js?v=0.8.0'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.8.0';
+import { newState } from './state.js?v=0.8.0';
+import { Renderer } from './render.js?v=0.8.0';
+import { Simulation } from './simulation.js?v=0.8.0';
+import { Input } from './input.js?v=0.8.0';
+import { UI } from './ui.js?v=0.8.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.8.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -22,10 +23,10 @@ const ui=new UI(state);
 const shop=new Workshop(()=>state,()=>{sim.fit();changed();ui.refresh();save()},next=>{replaceState(next);upgradeMenu.close()})
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
-},()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;},(ids,paid)=>{renderer.harvest(ids,paid);changed()});
-const input=new Input(canvas,()=>!modalOpen()&&!sim.finished);
+},ids=>{renderer.grow(ids);changed()},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;},(ids,paid)=>{renderer.harvest(ids,paid);changed()});
+const input=new Input(canvas,()=>!modalOpen(),()=>edgeOffers(state).length>0);
 function returnTrip(){
-  if(modalOpen()||sim.finished||atDepot(sim.player))return
+  if(modalOpen()||atDepot(sim.player))return
   input.clear();sim.sweeping=false;sim.returning=!sim.returning;canvas.focus({preventScroll:true})
 }
 $('return').onclick=returnTrip
@@ -35,20 +36,42 @@ $('sweep').onclick=()=>{
 window.addEventListener('keydown',e=>{
   if(e.key.toLowerCase()==='e'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)returnTrip()
 })
-function updateCargo(camera){
+let landKey=''
+function updateOffers(){
+  const offers=edgeOffers(state)
+  const key=offers.map(o=>[o.i,o.cost,state.coins>=o.cost].join('/')).join(',')
+  if(landKey===key)return
+  landKey=key;$('land').replaceChildren()
+  if(offers.length){
+    const help=document.createElement('span')
+    help.textContent='Click or drag on the lawn to steer away'
+    $('land').append(help)
+  }
+  for(const o of offers){
+    const button=document.createElement('button')
+    button.disabled=state.coins<o.cost
+    button.textContent='Expand '+o.name+' · +'+o.area+' tiles · ✦ '+o.cost
+    button.onclick=()=>{
+      if(!expand(state,o.i))return
+      input.clear();sim.resize();renderer.rebuild();changed();ui.refresh();save();updateOffers();canvas.focus({preventScroll:true})
+    }
+    $('land').append(button)
+  }
+}
+function updateCargo(){
+  updateOffers()
+  $('bonus').textContent=sim.rate>1.34?'+'+sim.rate.toFixed(1)+'/s':'1 / 0.75 s'
   const n=state.cargo.length,full=n>=sim.limit,home=atDepot(sim.player)
-  $('harvest').hidden=sim.finished
-  $('harvest').classList.toggle('north',camera.y<145&&Math.abs(sim.player.x-DEPOT.x)<310)
   $('harvest').classList.toggle('full',full)
   $('bin').textContent=(full?'FULL ':'Bin ')+n+'/'+sim.limit
   $('pending').textContent='✦ '+state.pending.toLocaleString()+' to sell'
   $('bin-fill').style.width=Math.min(100,n/sim.limit*100)+'%'
   $('return').disabled=home
-  $('return').textContent=home?'At depot · Auto-unload':sim.returning?'Cancel return · E':'↑ Return to depot · E'
-  const done=state.cutCount===TOTAL_CELLS
-  $('sweep').hidden=!done||!state.looseCount||full
-  $('sweep').textContent=(sim.sweeping?'Stop sweep':'Sweep remaining')+' · '+state.looseCount
-  $('field-description').textContent=done&&!state.looseCount?'Deliver the last load to finish':state.looseCount.toLocaleString()+' loose · Drive over orange piles to collect'
+  $('return').textContent=home?'At hut · Auto-unload':sim.returning?'Cancel return · E':'⌂ Return to hut · E'
+
+  $('sweep').hidden=!state.looseCount||full
+  $('sweep').textContent=(sim.sweeping?'Stop sweep':'Sweep piles')+' · '+state.looseCount
+  $('field-description').textContent='Drive to a fence to buy land · '+state.sold.toLocaleString()+' sold'
 }
 mountViewport($('game-stage'),$('game-panel'),canvas,()=>input.clear());
 function changed(){dirty=true;uiDirty=true;}
@@ -64,13 +87,7 @@ function replaceState(next){
   $('effects-toggle').checked=state.settings.effects;
   changed();ui.refresh();return save(true);
 }
-$('next-field').addEventListener('click',()=>{
-  if(advanceField(state)){renderer.rebuild();sim.reset();input.clear();changed();ui.refresh();save();canvas.focus({preventScroll:true});}
-});
-function focusGame(){
-  input.clear();
-  (sim.finished?$('next-field'):canvas).focus({preventScroll:true});
-}
+function focusGame(){input.clear();canvas.focus({preventScroll:true})}
 function toggleUpgrades(){
   if(settings.open)return;
   if(upgradeMenu.open){upgradeMenu.close();return;}
@@ -140,11 +157,11 @@ $('reset-save').addEventListener('click',()=>{
 });
 $('cancel-reset').addEventListener('click',()=>{hideReset();$('reset-save').focus();});
 $('confirm-reset').addEventListener('click',()=>{
-  const saved=replaceState(newState());hideReset();$('settings-status').textContent=!saved?'Progress reset in memory; local save unavailable.':'Progress reset. Field 1 is ready.';
+  const saved=replaceState(newState());hideReset();$('settings-status').textContent=!saved?'Progress reset in memory; local save unavailable.':'Progress reset. Your new lawn is ready.';
   $('reset-save').focus();
 });
 for(const id of ['flame']){
-  $(id+'-button').addEventListener('click',()=>{if(!modalOpen()&&!sim.finished){input[id]=true;canvas.focus({preventScroll:true});}});
+  $(id+'-button').addEventListener('click',()=>{if(!modalOpen()){input[id]=true;canvas.focus({preventScroll:true});}});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){input.clear();if(dirty)save();}});
 window.addEventListener('pagehide',()=>{if(dirty)save();});
@@ -158,12 +175,24 @@ function frame(now){
   const camera=cameraFor(sim.player,canvas.width,canvas.height);
   renderer.frame(sim,dt,camera);
   const b=sim.player.b
-  const label=b.tiles.length?'Power '+Math.round(b.power*100||0)+'% · Heat '+Math.round(b.heat)+'%'+(b.hot?' · Cooling':'')+(b.nets.some(n=>n.jets)?' · Fuel '+Math.round(b.nets.reduce((v,n)=>v+n.fuel,0)):''):''
-  const info=$('overdrive-indicator');info.hidden=!label||sim.finished
+  const jets=b.nets.filter(n=>n.jets),fuel=jets.reduce((v,n)=>v+n.fuel,0)
+  const firing=jets.some(n=>n.lit),dry=jets.some(n=>!n.tanks)
+  const heat=Math.round(b.heat)
+  const label=b.tiles.length?'Power '+Math.round(b.power*100||0)+'% · Heat '+heat+'%'+(jets.length?' · Fuel '+fuel.toFixed(1):''):''
+  const info=$('overdrive-indicator');info.hidden=!label
   if(info.textContent!==label)info.textContent=label
-  $('flame-button').textContent=sim.player.burst>0?'Firing':'♨ Flame · Q'
+  info.style.setProperty('--heat',heat+'%')
+  info.classList.toggle('hot',b.hot||heat>=75)
+  const warning=b.hot?'OVERHEATED · Cooling '+Math.ceil((b.heat-25)/18)+'s':heat>=75?'High heat · Ease off':dry?'Flamethrower needs a connected tank':jets.length&&fuel<.1?'Fuel recharging':b.demand&&b.power<.99?'Low power · Add a generator':''
+  const banner=$('warning')
+  banner.hidden=!warning
+  if(banner.textContent!==warning)banner.textContent=warning
+  const flame=$('flame-button')
+  flame.disabled=b.hot||!jets.some(n=>n.tanks&&n.fuel>.01)
+  const caption=b.hot?'Cooling':firing?'Firing':flame.disabled?'No fuel':'♨ Flame · Q'
+  if(flame.textContent!==caption)flame.textContent=caption
   uiClock+=dt;
-  if(uiClock>.09){if(uiDirty)ui.refresh();updateCargo(camera);uiDirty=false;uiClock=0;}
+  if(uiClock>.09){if(uiDirty)ui.refresh();updateCargo();uiDirty=false;uiClock=0;}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

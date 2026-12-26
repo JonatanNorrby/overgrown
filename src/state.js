@@ -1,11 +1,13 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,fieldConfig } from './config.js?v=0.7.0';
-import { garage,validateGarage } from './parts.js?v=0.7.0';
-import { densePatch, goldenClover } from './field.js?v=0.7.0';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.8.0';
+import { garage,validateGarage } from './parts.js?v=0.8.0';
+import { densePatch, goldenClover } from './field.js?v=0.8.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2});
+import {starter,bounds,growable} from './lawn.js?v=0.8.0'
+const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
-  return { schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], pending:0, fieldIndex: 0, seed, cut: Array(TOTAL_CELLS).fill(0), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true }, bonusClaimed: false, claimedBonus: null };
+  const box=bounds(starter())
+  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true } };
 }
 
 const integer = (n, fallback=0, max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n,max) : fallback;
@@ -32,11 +34,11 @@ function refundLegacy(raw,state){
   }
 }
 export function hydrateState(raw) {
-  if (!raw || typeof raw !== 'object' || ![1,2,3,4,SAVE_SCHEMA].includes(raw.schema)) throw new Error('Unsupported or invalid save version.');
+  if (!raw || typeof raw !== 'object' || ![1,2,3,4,5,SAVE_SCHEMA].includes(raw.schema)) throw new Error('Unsupported or invalid save version.');
   if (!Array.isArray(raw.cut) || raw.cut.some(v=>v!==0 && v!==1)) throw new Error('Invalid saved field.');
   const state = newState(integer(raw.seed, 1, 0x7fffffff));
   state.coins = integer(raw.coins);
-  state.fieldIndex = integer(raw.fieldIndex,0,100000);
+
   if(raw.schema>=4){
     state.garage=validateGarage(raw.garage);
   }else refundLegacy(raw,state);
@@ -50,23 +52,43 @@ export function hydrateState(raw) {
       state.player={x:Math.max(WORLD.margin,Math.min(WORLD.width-WORLD.margin,raw.player.x)),y:Math.max(WORLD.margin,Math.min(WORLD.height-WORLD.margin,raw.player.y))};
     }
   }
-  state.cutCount=state.cut.reduce((sum,v)=>sum+v,0);
-  // Previously mown cells were already paid in older versions.
   if(raw.schema===SAVE_SCHEMA){
+    if(!Array.isArray(raw.land)||raw.land.length!==4||raw.land.some(v=>!Number.isInteger(v)||v<0||v>2))throw Error('Invalid lawn.')
+    state.land=[...raw.land]
+    state.growth=Number.isFinite(raw.growth)&&raw.growth>=0&&raw.growth<1?raw.growth:0
+    state.sold=integer(raw.sold)
+    if(!Array.isArray(raw.loose)||raw.loose.length!==TOTAL_CELLS||
+      raw.loose.some((v,i)=>integer(v)!==v||v&&!state.cut[i])||
+      !Array.isArray(raw.cargo)||raw.cargo.some(v=>!integer(v)))throw Error('Invalid harvest.')
+    state.cargo=[...raw.cargo];state.loose=[...raw.loose]
+  }
+  // Previously mown cells were already paid in older versions.
+  if(raw.schema===5){
     if(!Array.isArray(raw.loose)||raw.loose.length!==TOTAL_CELLS||
       raw.loose.some((v,i)=>v!==0&&(v!==1||!state.cut[i]))||
       !Array.isArray(raw.cargo)||raw.cargo.length>TOTAL_CELLS||
       new Set(raw.cargo).size!==raw.cargo.length||
       raw.cargo.some(i=>!Number.isInteger(i)||!state.cut[i]||raw.loose[i]))throw Error('Invalid clippings.')
-    state.loose=[...raw.loose];state.looseCount=state.loose.reduce((a,b)=>a+b,0)
-    state.cargo=[...raw.cargo]
-    const stage=fieldConfig(state.fieldIndex)
-    for(const i of state.cargo)state.pending+=price(state,stage,i)
+    const stage=legacyStage(integer(raw.fieldIndex,0,100000))
+    state.cargo=raw.cargo.map(i=>price(state,stage,i))
+    state.loose=raw.loose.map((v,i)=>v?price(state,stage,i):0)
   }
+  const box=bounds(state.land)
+  for(let i=0;i<TOTAL_CELLS;i++){
+    if(!growable(box,i)){
+      if(state.loose[i])state.cargo.push(state.loose[i])
+      state.cut[i]=1;state.work[i]=0;state.loose[i]=0
+    }else{
+      state.cutCount+=state.cut[i]
+      if(state.loose[i])state.looseCount++
+    }
+  }
+  state.pending=state.cargo.reduce((a,b)=>a+b,0)
+  if(raw.schema<SAVE_SCHEMA)state.player=spawn()
+  state.player.x=Math.min(box.right,Math.max(box.left,state.player.x))
+  state.player.y=Math.min(box.bottom,Math.max(box.top,state.player.y))
   state.stats = { grass: integer(raw.stats?.grass), fields: integer(raw.stats?.fields) };
   state.settings.effects = raw.settings?.effects !== false;
-  state.bonusClaimed = raw.bonusClaimed === true && !state.pending && !state.looseCount && state.cutCount===TOTAL_CELLS;
-  state.claimedBonus = state.bonusClaimed && Number.isSafeInteger(raw.claimedBonus) && raw.claimedBonus >= 0 ? raw.claimedBonus : null;
   return state;
 }
 
@@ -74,7 +96,7 @@ export function cutCells(state, indices) {
   let count=0
   for (const i of indices) {
     if (!Number.isInteger(i) || i < 0 || i >= TOTAL_CELLS || state.cut[i]) continue
-    state.cut[i]=1;state.work[i]=0;state.loose[i]=1;count++
+    state.cut[i]=1;state.work[i]=0;state.loose[i]=price(state,terrain(i),i);count++
   }
   state.cutCount+=count;state.stats.grass+=count;state.looseCount+=count
   return {count}
@@ -83,35 +105,16 @@ export function cutCells(state, indices) {
 function price(s,stage,i){
   return stage.value*(densePatch(stage,s.seed,i)?2:1)*(goldenClover(s.seed,i)?3:1)
 }
-export function collect(s,i,limit,stage=fieldConfig(s.fieldIndex)){
+export function collect(s,i,limit){
   if(!s.loose[i]||s.cargo.length>=limit)return false
-  s.loose[i]=0;s.looseCount--;s.cargo.push(i);s.pending+=price(s,stage,i)
+  s.cargo.push(s.loose[i]);s.pending+=s.loose[i];s.loose[i]=0;s.looseCount--
   return true
 }
 export function unload(s){
   if(!atDepot(s.player)||!s.cargo.length)return 0
   const amount=s.pending
-  s.coins+=amount;s.cargo=[];s.pending=0
+  s.sold+=s.cargo.length;s.coins+=amount;s.cargo=[];s.pending=0
   return amount
 }
 
-export function claimField(state) {
-  if (state.looseCount || state.cargo.length || state.bonusClaimed || state.cutCount!==TOTAL_CELLS) return false;
-  state.bonusClaimed = true;
-  state.claimedBonus = fieldConfig(state.fieldIndex).bonus;
-  state.coins += state.claimedBonus;
-  state.stats.fields++;
-  return true;
-}
-
-export function advanceField(state, seed = newSeed()) {
-  if (!state.bonusClaimed) return false;
-  state.fieldIndex++;
-  state.seed = seed;
-  state.cut = Array(TOTAL_CELLS).fill(0);
-  state.work = Array(TOTAL_CELLS).fill(0);
-  state.cutCount=0;state.player=spawn();
-  state.bonusClaimed = false;
-  state.claimedBonus = null;
-  return true;
-}
+export const prestigeStars=s=>s.stats.fields+Math.floor(s.sold/2500)

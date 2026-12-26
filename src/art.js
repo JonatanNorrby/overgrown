@@ -1,4 +1,4 @@
-import {parts} from './parts.js?v=0.7.0'
+import {parts} from './parts.js?v=0.8.0'
 const tau=Math.PI*2
 export function sprite(c,id,x,y,size,angle=0,time=0){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/16,size/16)
@@ -26,7 +26,10 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   if(id==='launcher')rotor()
  }else{
   body(color)
-  if(id==='rake'){box(2,3,12,10,ink);for(let i=3;i<15;i+=2)box(i,1,1,10,gold);box(2,9,12,2,light)}
+  if(id==='planter'){box(3,8,10,5,'#be6d40');box(2,7,12,2,gold);box(7,3,2,5,'#345e30');box(3,2,5,4,'#a1ee62');box(9,1,4,4,'#65bd53')}
+  else if(id==='water'){box(4,4,8,8,'#308cc0');box(6,2,4,9,cyan);box(2,9,12,2,light)}
+  else if(id==='seed'){box(3,4,10,8,'#725132');for(let i=0;i<6;i++)box(4+i%3*3,5+Math.floor(i/3)*4,2,3,gold)}
+  else if(id==='rake'){box(2,3,12,10,ink);for(let i=3;i<15;i+=2)box(i,1,1,10,gold);box(2,9,12,2,light)}
   else if(id==='bin'){box(3,3,10,9,ink);box(4,5,8,6,'#78983a');box(5,4,4,3,'#bce775');box(3,12,10,2,gold)}
   else if(id==='press'){box(3,4,10,8,gold);for(const j of [5,10])box(j,4,1,8,ink);box(2,2,12,2,light)}
   else if(id==='chute'){box(2,2,12,5,ink);box(5,6,6,7,ink);box(3,3,10,2,cyan);box(7,5,2,7,cyan)}

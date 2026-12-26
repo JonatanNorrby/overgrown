@@ -1,13 +1,13 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.11.4';
-import { garage,validateGarage } from './parts.js?v=0.11.4';
-import { densePatch, goldenClover } from './field.js?v=0.11.4';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.11.5';
+import { garage,validateGarage } from './parts.js?v=0.11.5';
+import { densePatch, goldenClover } from './field.js?v=0.11.5';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.11.4'
+import {starter,bounds,growable} from './lawn.js?v=0.11.5'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())
-  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true, mouseSteering: false } };
+  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], cargoCounts:[0,0,0], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true, mouseSteering: false } };
 }
 
 const integer = (n, fallback=0, max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n,max) : fallback;
@@ -83,6 +83,18 @@ export function hydrateState(raw) {
       if(state.loose[i])state.looseCount++
     }
   }
+  // Older saves recorded sale amounts only. Recover the old base prices
+  // and their dense/clover multiples without changing the amount owed.
+  const counts=raw.cargoCounts
+  if(raw.schema===SAVE_SCHEMA&&Array.isArray(counts)&&counts.length===tiers.length&&
+     counts.every(n=>Number.isSafeInteger(n)&&n>=0)&&counts.reduce((a,b)=>a+b,0)===state.cargo.length){
+    state.cargoCounts=[...counts]
+  }else{
+    for(const v of state.cargo){
+      const tier=raw.schema!==SAVE_SCHEMA?0:[5,10,15,30].includes(v)?2:[2,4,6,12].includes(v)?1:0
+      state.cargoCounts[tier]++
+    }
+  }
   state.pending=state.cargo.reduce((a,b)=>a+b,0)
   if(raw.schema<SAVE_SCHEMA)state.player=spawn()
   state.player.x=Math.min(box.right,Math.max(box.left,state.player.x))
@@ -108,13 +120,14 @@ function price(s,stage,i){
 }
 export function collect(s,i,limit){
   if(!s.loose[i]||s.cargo.length>=limit)return false
+  s.cargoCounts[tiers.indexOf(terrain(i))]++
   s.cargo.push(s.loose[i]);s.pending+=s.loose[i];s.loose[i]=0;s.looseCount--
   return true
 }
 export function unload(s){
   if(!atDepot(s.player)||!s.cargo.length)return 0
   const amount=s.pending
-  s.sold+=s.cargo.length;s.coins+=amount;s.cargo=[];s.pending=0
+  s.sold+=s.cargo.length;s.coins+=amount;s.cargo=[];s.cargoCounts.fill(0);s.pending=0
   return amount
 }
 

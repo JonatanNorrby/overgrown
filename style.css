@@ -166,11 +166,16 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 
 .cargo{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 #pending{color:#ffdc84}
-.bin-track{height:5px;background:#435849;border-radius:5px;margin:6px 0;overflow:hidden}
-#bin-fill{height:100%;background:#c5e886;transition:width .12s}
+#bin-track{display:flex;height:7px;background:#435849;border-radius:5px;margin:6px 0;overflow:hidden}
+#bin-track i{width:0;background:currentColor;transition:width .12s}
+#bin-mix{display:flex;justify-content:space-between;font-size:.92em;font-weight:700;font-variant-numeric:tabular-nums}
+#bin-mix span{margin-bottom:5px}
+#bin-track i:first-child,#bin-mix span:first-child{color:#bbeb82}
+#bin-track i:nth-child(2),#bin-mix span:nth-child(2){color:#ffd05c}
+#bin-track i:last-child,#bin-mix span:last-child{color:#ff8584}
 
 
-.full #guide,.full #bin-fill{background:#ffcd68;color:#352713}
+.full #guide{background:#ffcd68;color:#352713}
 @media(max-width:760px){#harvest{width:205px;font-size:10px;top:5px;padding:6px}.field-hint{white-space:normal;width:max-content;max-width:95%}}
 
 

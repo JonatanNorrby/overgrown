@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.11.4'
-import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.4'
-import {Workshop} from './workshop.js?v=0.11.4'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.11.4';
-import { newState } from './state.js?v=0.11.4';
-import { Renderer } from './render.js?v=0.11.4';
-import { Simulation } from './simulation.js?v=0.11.4';
-import { Input } from './input.js?v=0.11.4';
-import { UI } from './ui.js?v=0.11.4';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.4';
+import {edgeOffers,expand} from './lawn.js?v=0.11.5'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.5'
+import {Workshop} from './workshop.js?v=0.11.5'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.11.5';
+import { newState } from './state.js?v=0.11.5';
+import { Renderer } from './render.js?v=0.11.5';
+import { Simulation } from './simulation.js?v=0.11.5';
+import { Input } from './input.js?v=0.11.5';
+import { UI } from './ui.js?v=0.11.5';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.5';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -54,7 +54,14 @@ function updateCargo(){
   $('harvest').classList.toggle('full',full)
   $('bin').textContent=(full?'FULL ':'Bin ')+n+'/'+sim.limit
   $('pending').textContent='✦ '+state.pending.toLocaleString()+' to sell'
-  $('bin-fill').style.width=Math.min(100,n/sim.limit*100)+'%'
+  const scale=Math.max(n,sim.limit)
+  state.cargoCounts.forEach((amount,i)=>{
+    const segment=$('bin-track').children[i],label=$('bin-mix').children[i]
+    segment.style.width=(100*amount/scale)+'%'
+    label.hidden=!amount
+    const text=tiers[i].name+' '+amount
+    if(label.textContent!==text)label.textContent=text
+  })
   const p=sim.player,angle=Math.atan2(DEPOT.y-p.y,DEPOT.x-p.x)
   const arrow='→↘↓↙←↖↑↗'[(Math.round(angle*4/Math.PI)+8)%8]
   const cell=Math.min(sim.box.b-1,Math.floor((p.y-WORLD.margin)/WORLD.cell))*COLS+Math.min(sim.box.r-1,Math.floor((p.x-WORLD.margin)/WORLD.cell))
@@ -171,7 +178,8 @@ let previous=performance.now(),uiClock=0;
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);previous=now;
   const before=cameraFor(sim.player,canvas.width,canvas.height);
-  if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),...input.consumeAbilities()});
+  if(upgradeMenu.open&&!settings.open&&!document.hidden)sim.grow(dt)
+  else if(!modalOpen()&&!document.hidden)sim.step(dt,{direction:()=>input.direction(),pointer:pointerToWorld(input.pointer,before),...input.consumeAbilities()});
   const camera=cameraFor(sim.player,canvas.width,canvas.height);
   renderer.frame(sim,dt,camera);
   const b=sim.player.b

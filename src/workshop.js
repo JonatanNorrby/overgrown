@@ -1,6 +1,7 @@
-import {powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.4'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.4'
-import {prestigeStars,newState} from './state.js?v=0.11.4'
+import {tiers} from './config.js?v=0.11.5'
+import {powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.5'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.5'
+import {prestigeStars,newState} from './state.js?v=0.11.5'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -167,7 +168,7 @@ export class Workshop{
     el('button',name+' · '+(owned?'Researched':cost+' ★'),c,()=>{g.stars-=cost;g.tech.push(id);this.last=null;this.commit();this.render()}).disabled=owned||g.stars<cost
    }
   }else{
-   if(this.tab==='Tools')note('First expansion in each direction brings reeds. Fit a sickle bar. The second brings brambles. Try a flail or combine frost and a chainsaw.')
+   if(this.tab==='Tools')note('First expansion in each direction brings reeds ('+tiers[1].value+' coins each). Fit a sickle bar. The second brings brambles ('+tiers[2].value+' coins each). Try a flail or combine frost and a chainsaw.')
    else if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
    else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){

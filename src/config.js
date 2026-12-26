@@ -1,5 +1,5 @@
 // All balance values and progression content live here.
-export const VERSION = '0.11.4';
+export const VERSION = '0.11.5';
 export const WORLD = Object.freeze({ width: 2760, height: 1680, margin: 30, cell: 18 });
 export const COLS = Math.floor((WORLD.width - WORLD.margin * 2) / WORLD.cell);
 export const ROWS = Math.floor((WORLD.height - WORLD.margin * 2) / WORLD.cell);
@@ -24,8 +24,8 @@ export const LEGACY_UPGRADES = {
 export const lawnStyle={palette:['#446c35','#557d39','#6b9148','#a6c76d']}
 export const tiers=[
  {name:'Lawn',value:1,denseThreshold:2,seconds:0},
- {name:'Reeds',value:2,denseThreshold:.72,seconds:.42},
- {name:'Brambles',value:5,denseThreshold:.61,seconds:1.55}
+ {name:'Reeds',value:4,denseThreshold:.72,seconds:.42},
+ {name:'Brambles',value:12,denseThreshold:.61,seconds:1.55}
 ]
 export function terrain(i){
  const dx=Math.abs(i%COLS+.5-COLS/2),dy=Math.abs(Math.floor(i/COLS)+.5-ROWS/2)

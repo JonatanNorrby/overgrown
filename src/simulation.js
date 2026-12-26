@@ -1,9 +1,9 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.4'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.4'
-import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.4'
-import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.4'
-import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.11.4'
-import {collect,unload,cutCells} from './state.js?v=0.11.4'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.5'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.5'
+import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.5'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.5'
+import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.11.5'
+import {collect,unload,cutCells} from './state.js?v=0.11.5'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -52,6 +52,7 @@ export class Simulation{
    const prev=this.actors.find(a=>a.b.m===m)
    if(prev)return prev
    const a={...this.state.player,angle:-Math.PI/2,b:build(m,g.tech),target:-1,burst:0,scan:0,edge:0}
+   a.b.power=powerFraction(a.b.supply,a.b.demand)
    pose(a.b,a,this.time);return a
   })
   this.player=this.actors[0];this.helpers=this.actors.slice(1)

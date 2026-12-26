@@ -152,8 +152,8 @@ test('prestige credits sales and previous fields',()=>{
 
 test('land rings increase clipping prices and offer dense grass',()=>{
  assert.equal(terrain(4551).value,1)
- assert.equal(terrain(3051).value,2)
- assert.equal(terrain(0).value,5)
+ assert.equal(terrain(3051).value,4)
+ assert.equal(terrain(0).value,12)
 })
 test('smaller bins preserve old overflow until manually delivered',()=>{
  const s=newState()
@@ -260,4 +260,44 @@ test('workshop shows sustained tool losses and speed relative to upgraded unload
  const upgraded=stats(...heavy,tile('engine',0,1),tile('engine',0,-1))[0]
  assert.equal(upgraded[2],'')
  assert.match(upgraded[3],/−12% vs unloaded/)
+})
+test('mixed bin counts track terrain even when clipping prices match',()=>{
+ const s=rich()
+ for(let n=0;n<2;n++){
+  s.player={x:1380,y:bounds(s.land).top}
+  assert.ok(expand(s,0))
+ }
+ const ids=[4551,3051,51]
+ cutCells(s,ids)
+ assert.ok(s.loose[3051]>=4&&s.loose[51]>=12)
+ s.loose[3051]=s.loose[51]=12
+ for(const i of ids)assert.ok(collect(s,i,3))
+ const next=parseSave(exportSave(s))
+ assert.deepEqual(next.cargoCounts,[1,1,1])
+ next.player={...DEPOT}
+ assert.equal(unload(next),s.pending)
+ assert.deepEqual(next.cargoCounts,[0,0,0])
+})
+test('older mixed cargo keeps its value and recovers colors',()=>{
+ const s=newState()
+ delete s.cargoCounts
+ s.cargo=[1,3,2,4,6,12,5,10,15,30]
+ const next=hydrateState(s)
+ assert.deepEqual(next.cargoCounts,[2,4,4])
+ assert.equal(next.pending,88)
+})
+test('workshop growth runs after refitting without moving or harvesting',()=>{
+ const s=rich()
+ cutCells(s,[4551,4552,4553])
+ collect(s,4551,3);collect(s,4552,3)
+ const a=sim(s),pos={...s.player}
+ a.grow(.76)
+ assert.equal(s.cutCount,2)
+ refit(s,0,rig(tile('planter',1,0)),true);a.fit()
+ a.grow(.31)
+ assert.equal(s.cutCount,1)
+ assert.equal(s.looseCount,1)
+ assert.equal(s.cargo.length,2)
+ assert.deepEqual(s.player,pos)
+ assert.equal(a.time,0)
 })

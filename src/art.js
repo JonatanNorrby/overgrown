@@ -1,6 +1,4 @@
-import {WORLD} from './config.js?v=0.11.1'
-import {centerOf} from './field.js?v=0.11.1'
-import {geometry,tiles} from './geometry.js?v=0.11.1'
+import {geometry,center} from './geometry.js?v=0.11.2'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -108,11 +106,12 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
 }
 const bars=new Set(['sickle','flail','rake','chute'])
 const heads=new Set([...bars,'blade','saw'])
-export function footprint(c,t,g,fill){
- if(!g.width)return
- c.fillStyle=fill
- const s=WORLD.cell
- for(const p of tiles(t.wx,t.wy,t.dir,g,true))c.fillRect(p.x-s/2+.55,p.y-s/2+.55,s-1.1,s-1.1)
+// Fit the workshop camera to physical parts only.
+export function modelExtent(b,t){
+ if(!heads.has(t.id)&&t.id!=='core')return Math.max(Math.abs(t.wx),Math.abs(t.wy))+b.unit/2
+ const g=geometry(b,t),p=center(t.wx,t.wy,t.dir,g)
+ const u=Math.abs(Math.cos(t.dir)),v=Math.abs(Math.sin(t.dir))
+ return Math.max(Math.abs(p.x)+(u*g.depth+v*g.width)/2,Math.abs(p.y)+(v*g.depth+u*g.width)/2)
 }
 function chain(c,g,time){
  const r=g.width/2,l=g.depth
@@ -162,35 +161,24 @@ export function machineArt(c,b,time,preview=false){
  mounted(c,b,core,time,preview)
  for(const t of b.tiles){
   if(!heads.has(t.id))mounted(c,b,t,time,preview)
-  if(preview&&['fire','oil','laser','saw','frost','launcher','boom','slide'].includes(t.id)){
-   c.save();c.translate(t.wx,t.wy);c.rotate(t.dir);c.fillStyle='#fff4ae';c.beginPath();c.moveTo(u*.52,0);c.lineTo(u*.29,-u*.13);c.lineTo(u*.29,u*.13);c.fill();c.restore()
-  }
  }
 }
 export function effect(c,e){
  c.save()
  if(e.from){
-  c.strokeStyle=e.kind==='pull'?'#d6ffb688':'#a2edff';c.lineWidth=e.kind==='pull'?1:3
+  c.strokeStyle='#a2edff';c.lineWidth=3
   c.beginPath();c.moveTo(e.from.x,e.from.y);c.lineTo(e.to.x,e.to.y);c.stroke()
- }else if(e.kind==='shock'){
-  c.globalAlpha=e.life;c.fillStyle='#ffec9c'
-  const s=WORLD.cell
-  for(const i of e.ids){const p=centerOf(i);c.fillRect(p.x-s/2+1,p.y-s/2+1,s-2,s-2)}
  }else if(e.kind==='spark'){
   c.fillStyle='#ffb745';c.fillRect(e.x-3,e.y-3,6,6)
  }else{
   c.translate(e.x,e.y);c.rotate(e.angle)
   const {depth:d,width:w}=e.g
   if(e.kind==='laser'){
-   for(const [size,color] of [[w,'#ff453d44'],[6,'#ff524a'],[2,'#fffbdd']]){
+   for(const [size,color] of [[6,'#ff524a'],[2,'#fffbdd']]){
     c.fillStyle=color;c.fillRect(0,-size/2,d,size)
    }
   }else if(d){
    const fire=e.kind==='fire',oil=e.kind==='oil'
-   const g=c.createLinearGradient(0,0,d,0)
-   g.addColorStop(0,fire?'#fff59ccc':oil?'#4b30249c':'#d0ffffb8')
-   g.addColorStop(1,fire?'#ff602b52':oil?'#2d272036':'#57bcfd33')
-   c.fillStyle=g;c.fillRect(0,-w/2,d,w)
    for(let j=0;j<(fire?32:12);j++){
     const x=Math.random(),y=Math.random()-.5
     c.fillStyle=fire?(j%2?'#ff8b38':'#ffdf67'):oil?'#362739':'#dbffff'

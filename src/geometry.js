@@ -1,4 +1,4 @@
-import {WORLD,COLS,ROWS} from './config.js?v=0.11.1'
+import {WORLD,COLS,ROWS} from './config.js?v=0.11.2'
 const S=WORLD.cell
 export const landingTime=.32,shotSpeed=275,flight=1.3,relay=150
 // Width is perpendicular to travel. Offset is measured along the tool axis.
@@ -29,18 +29,18 @@ export function center(x,y,dir,g){
 }
 // Rasterize one oriented rectangle on the weed lattice. Half-open sides
 // prevent counting an extra row when a tool straddles two cell centers.
-export function tiles(x,y,dir,g,preview=false){
+export function tiles(x,y,dir,g){
  if(!g.width||!g.depth)return []
  const u=Math.cos(dir),v=Math.sin(dir),w=g.width/2,d=g.depth/2
  const p=center(x,y,dir,g),ex=Math.abs(u)*d+Math.abs(v)*w,ey=Math.abs(v)*d+Math.abs(u)*w
- const origin=preview?0:WORLD.margin+S/2,ids=[]
+ const origin=WORLD.margin+S/2,ids=[]
  const l=Math.floor((p.x-origin-ex)/S),r=Math.ceil((p.x-origin+ex)/S)
  const top=Math.floor((p.y-origin-ey)/S),bottom=Math.ceil((p.y-origin+ey)/S)
  for(let row=top;row<=bottom;row++)for(let col=l;col<=r;col++){
-  if(!preview&&(col<0||row<0||col>=COLS||row>=ROWS))continue
+  if(col<0||row<0||col>=COLS||row>=ROWS)continue
   const cx=origin+col*S,cy=origin+row*S,dx=cx-p.x,dy=cy-p.y
   const a=dx*u+dy*v+1e-7,b=dy*u-dx*v+1e-7
-  if(a>=-d&&a<d&&b>=-w&&b<w)ids.push(preview?{x:cx,y:cy}:row*COLS+col)
+  if(a>=-d&&a<d&&b>=-w&&b<w)ids.push(row*COLS+col)
  }
  return ids
 }

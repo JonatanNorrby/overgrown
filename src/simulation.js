@@ -1,9 +1,9 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.1'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.1'
-import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.1'
-import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.1'
-import {binSize,build,pose,count} from './parts.js?v=0.11.1'
-import {collect,unload,cutCells} from './state.js?v=0.11.1'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.11.2'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.11.2'
+import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.11.2'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.11.2'
+import {binSize,build,pose,count} from './parts.js?v=0.11.2'
+import {collect,unload,cutCells} from './state.js?v=0.11.2'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -17,7 +17,7 @@ export class Simulation{
   Object.assign(this,{state,onCut,onGrow,onWork,onMove,onHarvest});this.reset()
  }
  reset(){
-  this.highlights=new Map();this.landing=new Map();this.picked=[];this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
+  this.landing=new Map();this.picked=[];this.time=0;this.effects=[];this.shots=[];this.oil=new Map();this.frost=new Map()
   this.resize()
   this.resistance=Float64Array.from({length:TOTAL_CELLS},(_,i)=>{
    const zone=terrain(i)
@@ -71,19 +71,14 @@ export class Simulation{
    this.onCut(done,cutCells(s,done),a)
   }
  }
- area(x,y,dir,g,kind='cut'){
-  const ids=tiles(x,y,dir,g)
-  for(const i of ids)if(kind!=='collect'||!this.highlights.has(i)||this.state.loose[i])this.highlights.set(i,kind)
-  return ids
- }
  gather(x,y,dir,g,fresh=false){
   const s=this.state
   if(s.cargo.length>=this.limit)return
-  for(const i of this.area(x,y,dir,g,'collect')){
+  for(const i of tiles(x,y,dir,g)){
    if(!fresh&&this.landing.has(i))continue
    if(collect(s,i,this.limit)){
     this.landing.delete(i);this.picked.push(i);this.soil.push(i)
-    if(s.settings.effects&&g.width>60)this.effects.push({kind:'pull',from:centerOf(i),to:{x,y},life:.12})
+
    }
   }
  }
@@ -158,7 +153,7 @@ export class Simulation{
    }
    const angle=t.dir,ux=Math.cos(angle),uy=Math.sin(angle)
    const g=geometry(b,t,power)
-   const area=()=>this.area(x,y,angle,g,id)
+   const area=()=>tiles(x,y,angle,g)
    const hit=(ids,n=dt*strength)=>this.contact(ids,p,n,id)
    const warm=n=>heat+=n*(t.cooled ? .45 : 1)
    if(['sickle','flail','blade'].includes(id))hit(area())
@@ -167,7 +162,7 @@ export class Simulation{
     const ids=area(),spread=new Set(ids)
     for(const i of ids)if(this.oil.has(i)) {
      const q=centerOf(i)
-     for(const j of tiles(q.x,q.y,0,hop))if(this.oil.has(j)){spread.add(j);this.highlights.set(j,id);if(!s.cut[j])A.push({...centerOf(j),kind:'spark',r:10})}
+     for(const j of tiles(q.x,q.y,0,hop))if(this.oil.has(j)){spread.add(j);if(!s.cut[j])A.push({...centerOf(j),kind:'spark',r:10})}
     }
     hit([...spread],dt*strength*1.35);A.push({kind:id,x,y,angle,g});warm(23)
    }
@@ -181,13 +176,13 @@ export class Simulation{
     if(id==='laser')A.push({kind:id,x,y,angle,g})
     warm(id==='laser'?14:3)
    }
-   if(id==='hammer'&&t.timer<=0){const ids=area();hit(ids,.32);t.timer=6;A.push({kind:'shock',ids,life:.4});warm(100)}
+   if(id==='hammer'&&t.timer<=0){hit(area(),.32);t.timer=6;A.push({kind:'spark',x,y,life:.12});warm(100)}
    if(id==='coil'&&t.timer<=0){
     let last=p;const ids=[]
     for(let k=0;k<12;k++){
      const i=tiles(last.x,last.y,k?0:angle,k?hop:g).find(i=>!s.cut[i]&&!ids.includes(i))
      if(i===undefined)break
-     ids.push(i);this.highlights.set(i,id);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
+     ids.push(i);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
     }
     hit(ids,.25);t.timer=3
    }
@@ -200,7 +195,7 @@ export class Simulation{
  step(dt,input){
 
   if(dt<=0)return
-  this.highlights.clear();this.time+=dt
+  this.time+=dt
   for(const [i,t] of this.landing)if(this.time>=t)this.landing.delete(i)
   const s=this.state,claimed=new Set()
   const d=input.direction()
@@ -223,7 +218,7 @@ export class Simulation{
    }
    if(dest&&move(a,dest,dt,this.box)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
    pose(a.b,a,this.time)
-   if(dest&&!collecting)this.contact(this.area(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
+   if(dest&&!collecting)this.contact(tiles(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
    this.tools(a,dt,a===p&&input.flame)
   }
   for(const s of this.shots){
@@ -231,7 +226,7 @@ export class Simulation{
    const travel=t=>shotSpeed*(s.id==='boom'?Math.min(t,flight-t):t)
    const delta=travel(next)-travel(s.age)
    s.x+=s.ux*delta;s.y+=s.uy*delta;s.age=next
-   this.contact(this.area(s.x,s.y,Math.atan2(s.uy,s.ux),shot),s,dt*2)
+   this.contact(tiles(s.x,s.y,Math.atan2(s.uy,s.ux),shot),s,dt*2)
   }
   this.shots=this.shots.filter(s=>s.age<flight)
   for(const a of this.actors){

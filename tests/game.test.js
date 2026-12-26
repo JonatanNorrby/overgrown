@@ -213,14 +213,13 @@ test('rake sweeps a straight five-cell row and rotates to a column',()=>{
  assert.equal(s.cargo.length,3);assert.equal(s.looseCount,2)
  assert.ok(s.loose[6960] && s.loose[6660])
 })
-test('square corners count and grid previews agree with field coverage at any angle',()=>{
+test('square corners count and rectangular contacts translate consistently at any angle',()=>{
  const {x,y}=centerOf(6800)
  assert.equal(tiles(x,y,0,box(3)).length,9)
  for(const dir of [0,Math.PI/2,Math.PI,.78,1.8])for(const id of Object.keys(parts)){
   const g=geometry({},{id,net:{ratio:1}})
-  const preview=tiles(0,0,dir,g,true)
-  const field=tiles(x,y,dir,g).map(i=>centerOf(i)).map(p=>({x:p.x-x,y:p.y-y}))
-  assert.deepEqual(field,preview)
+  const next=centerOf(6801)
+  assert.deepEqual(tiles(next.x,next.y,dir,g),tiles(x,y,dir,g).map(i=>i+1))
  }
 })
 test('tool heads scale independently along both axes and leave gaps between teeth',()=>{
@@ -241,4 +240,12 @@ test('all parts render on field and in preview with finite coordinates',()=>{
   const b=build(rig(tile(id,1,0)));pose(b,{x:55,y:80,angle:.6},1)
   for(const preview of [true,false])machineArt(c,b,1,preview)
  }
+})
+
+test('workshop zoom ignores invisible reach and fits physical heads',async()=>{
+ const {modelExtent}=await import('../src/art.js')
+ const b={unit:23},part={wx:0,wy:0,dir:0}
+ for(const id of ['laser','vac','hammer','fire','coil'])assert.equal(modelExtent(b,{...part,id}),11.5)
+ assert.equal(modelExtent(b,{...part,id:'rake'}),45)
+ assert.equal(modelExtent(b,{...part,id:'saw'}),63)
 })

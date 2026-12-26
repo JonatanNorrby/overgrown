@@ -1,7 +1,6 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.1'
-import {geometry,pickup,tiles} from './geometry.js?v=0.11.1'
-import {sprite,machineArt,mounted,footprint} from './art.js?v=0.11.1'
-import {prestigeStars,newState} from './state.js?v=0.11.1'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.2'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.2'
+import {prestigeStars,newState} from './state.js?v=0.11.2'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -20,7 +19,6 @@ export class Workshop{
   Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Harvest',index:0,id:'rake',r:0})
   const grid=this.grid
   $('fit-view').onchange=()=>{this.ghost=null;this.draw()}
-  $('coverage').onchange=()=>this.draw()
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
   $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
   $('rotate').onclick=()=>this.rotate()
@@ -178,21 +176,12 @@ export class Workshop{
   const unit=b.unit
   this.span=n
   if($('fit-view').checked)for(const t of b.tree){
-   const mount=t.id==='gen'?b.tree[0]:t
-   const g=t.id==='core'?pickup:geometry(b,t)
-   for(const p of tiles(mount.wx,mount.wy,mount.dir,g,true)){
-    const extent=Math.max(Math.abs(p.x),Math.abs(p.y))+10
-    this.span=Math.max(this.span,extent*2/unit)
-   }
+   this.span=Math.max(this.span,(modelExtent(b,t)+2)*2/unit)
   }
   ctx.translate(360,360);ctx.scale(720/this.span/unit,720/this.span/unit)
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
    const x=(i-n/2)*unit,y=(j-n/2)*unit
    ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
-  }
-  if($('coverage').checked)for(const t of b.tree){
-   if(t.id==='core')footprint(ctx,t,pickup,'#ffc65420')
-   footprint(ctx,t.id==='gen'?b.tree[0]:t,geometry(b,t),parts[t.id]?.category==='Harvest'?'#ffc65451':t.id==='fire'?'#ff8b4144':'#c3ee8136')
   }
   machineArt(ctx,b,0,true)
   if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
@@ -200,12 +189,6 @@ export class Workshop{
    const tile=this.drag||this
    const g={id:tile.id,wx:this.ghost.x*unit,wy:this.ghost.y*unit,dir:(tile.r-1)*Math.PI/2}
    ctx.save();ctx.globalAlpha=.65
-   if($('coverage').checked){
-    const candidate={...this.m,tiles:[...this.m.tiles.filter(v=>v!==this.drag),{...this.ghost,id:g.id,r:tile.r}]}
-    const preview=build(candidate,this.g.tech)
-    const placed=preview.tiles.find(v=>key(v)===key(this.ghost))
-    footprint(ctx,g.id==='gen'?b.tree[0]:g,geometry(preview,placed||g),'#baff8466')
-   }
    mounted(ctx,b,g,0,true);ctx.restore()
   }
   const metrics=$('metrics');metrics.replaceChildren()

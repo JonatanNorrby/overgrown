@@ -1,8 +1,8 @@
-import {landingTime,shot} from './geometry.js?v=0.11.1'
-import {bounds} from './lawn.js?v=0.11.1'
-import { machineArt,effect,sprite } from './art.js?v=0.11.1';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.11.1';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.11.1';
+import {landingTime,shot} from './geometry.js?v=0.11.2'
+import {bounds} from './lawn.js?v=0.11.2'
+import { machineArt,effect,sprite } from './art.js?v=0.11.2';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.11.2';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.11.2';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -243,8 +243,6 @@ export class Renderer {
     round(ctx,x-2,y-2,44,9,3,'#22271e')
     ctx.fillStyle=b.hot||b.heat>=75?'#ff5337':'#ffc658';ctx.fillRect(x,y,b.heat*.4,5)
     if(!b.hot)return
-    ctx.strokeStyle='#ff5533';ctx.lineWidth=3;ctx.beginPath()
-    ctx.arc(a.x,a.y,26,0,Math.PI*2);ctx.stroke()
     if(this.state.settings.effects)for(let k=0;k<6;k++){
       const u=(time*1.6+k/6)%1
       ctx.globalAlpha=1-u
@@ -260,16 +258,6 @@ export class Renderer {
       this.pile(this.grass.getContext('2d'),i);this.falling.delete(i)
     }
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
-    const colors={collect:'#ffd87148',fire:'#ff762b77',oil:'#53273866',frost:'#76edff77',laser:'#ff626277',coil:'#a5eaff99'}
-    const {l,r,t,b}=this.box
-    for(const [i,kind] of sim.highlights){
-      const col=i%COLS,row=Math.floor(i/COLS)
-      if(col<l||col>=r||row<t||row>=b)continue
-      const px=M+col*S,py=M+row*S
-      if(px<x-S||px>x+width||py<y-S||py>y+height)continue
-      ctx.fillStyle=colors[kind]||'#b7ff8059'
-      ctx.fillRect(px+1,py+1,S-2,S-2)
-    }
     this.depot(ctx)
     for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/landingTime)*14:0)
     {

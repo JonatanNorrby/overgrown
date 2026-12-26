@@ -135,6 +135,8 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 .toolbar{font-size:12px;flex-wrap:wrap}
 .toolbar>:first-child{margin-right:auto}
 #fleet{flex:1}
+.shop #sell:enabled{color:#ffe09a;background:#523d22;border-color:#a17c43}
+.shop #sell:enabled:hover{background:#725126}
 .board{flex:1;min-height:0;display:grid;place-items:center;container-type:size;background:#192f26;border:1px solid #405a45;border-radius:12px}
 #grid,.part-row canvas{position:static;transform:none;cursor:crosshair;image-rendering:pixelated}
 #grid{width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:none}

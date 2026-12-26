@@ -1,7 +1,7 @@
-import {tiers} from './config.js?v=0.11.5'
-import {powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.5'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.5'
-import {prestigeStars,newState} from './state.js?v=0.11.5'
+import {tiers} from './config.js?v=0.11.6'
+import {resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.6'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.6'
+import {prestigeStars,newState} from './state.js?v=0.11.6'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -34,9 +34,10 @@ export class Workshop{
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
   $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
   $('rotate').onclick=()=>this.rotate()
-  $('remove').onclick=()=>{if(this.selected)this.erase(this.selected);else{this.id=null;this.draw('Tap a tile to return it to inventory.')}}
+  $('remove').onclick=()=>{if(this.selected)this.erase(this.selected);else{this.id=null;this.spare=null;this.draw('Tap a tile to return it to inventory.')}}
+  $('sell').onclick=()=>this.sell()
   $('clear-build').onclick=()=>this.edit(m=>m.tiles=[])
-  $('undo').onclick=()=>{if(this.last){this.get().garage=this.last.g;this.get().coins=this.last.coins;this.last=null;this.commit();this.open()}}
+  $('undo').onclick=()=>this.undo()
   window.addEventListener('keydown',e=>{if($('upgrade-menu').open&&e.key.toLowerCase()==='r'&&!e.target.matches('input,select')&&!e.ctrlKey&&!e.metaKey)this.rotate()})
   grid.onpointermove=e=>{
    if(!this.drag&&e.pointerType!=='mouse')return
@@ -68,21 +69,38 @@ export class Workshop{
  at(p){return this.m.tiles.find(t=>key(t)===key(p))}
  open(){
   if(!this.m)this.index=0
-  this.last=null;this.selected=null;this.ghost=null;this.render()
+  this.last=null;this.selected=null;this.spare=null;this.ghost=null;this.render()
  }
- edit(fn,ask=false){
+ undo(){
+  if(!this.last)return
+  this.get().garage=this.last.g;this.get().coins=this.last.coins
+  this.last=null;this.commit();this.open()
+ }
+ sell(){
+  if(this.selected)return this.erase(this.selected,true)
+  const id=this.spare
+  if(!id||!this.g.stock[id])return
+  const previous={g:structuredClone(this.g),coins:this.get().coins}
+  const refund=sellSpare(this.get(),id)
+  this.last=previous;this.spare=null
+  this.commit();this.render('Sold '+parts[id].name+' for ✦ '+fmt(refund)+'.')
+ }
+ edit(fn,ask=false,sale=null){
   try{
    const m=structuredClone(this.m);fn(m)
    const cost=refit(this.get(),this.index,m)
    if(ask&&!confirm('Fit this blueprint for '+fmt(cost)+' coins? Replaced parts return to storage.'))return
    if(count(m,'bay')<count(this.m,'bay')&&!confirm('Recall the last drone(s) and store their parts?'))return
    const previous={g:structuredClone(this.g),coins:this.get().coins}
-   refit(this.get(),this.index,m,true);this.last=previous;this.selected=null
-   this.commit();this.render(cost?'Installed for '+fmt(cost)+' coins.':'Build updated.')
+   refit(this.get(),this.index,m,true)
+   const refund=sale?sellSpare(this.get(),sale):0
+   this.last=previous;this.selected=null;this.spare=null
+   this.commit();this.render(sale?'Sold '+parts[sale].name+' for ✦ '+fmt(refund)+'.':cost?'Installed for '+fmt(cost)+' coins.':'Build updated.')
   }catch(e){this.draw(e.message)}
  }
- erase(p){
-  if(!this.at(p))return
+ erase(p,selling=false){
+  const part=this.at(p)
+  if(!part)return
   this.edit(m=>{
    m.tiles=m.tiles.filter(t=>key(t)!==key(p))
    do{
@@ -90,13 +108,14 @@ export class Workshop{
     const limit=(size(m)-1)/2
     m.tiles=m.tiles.filter(t=>Math.max(Math.abs(t.x),Math.abs(t.y))<=limit-(t.id==='extension'?1:0))
    }while(graph(m).left.size||m.tiles.some(t=>Math.max(Math.abs(t.x),Math.abs(t.y))>(size(m)-1)/2-(t.id==='extension'?1:0)))
-  })
+  },false,selling?part.id:null)
  }
  place(p){
+  this.spare=null
   if(!p.x&&!p.y){this.selected=null;this.draw('Center deck · choose a part, then tap a neighboring tile.');return}
   if(!this.id)return this.erase(p)
   const t=this.at(p)
-  if(t){this.selected=t;this.draw(parts[t.id].name+' selected. Rotate, remove, or drag to move.');return}
+  if(t){this.selected=t;this.draw(parts[t.id].name+' selected. Rotate, remove, sell for 75%, or drag to move.');return}
   this.edit(m=>m.tiles.push({...p,r:this.r,id:this.id}))
  }
  rotate(){
@@ -113,7 +132,7 @@ export class Workshop{
   program.title='Add a control unit to program this machine'
   $('undo').disabled=!this.last
   for(const tab of ['Harvest','Tools','Frames','Support','Fleet','Plans','Prestige']){
-   const b=el('button',tab,nav,()=>{this.tab=tab;this.render();$('catalog').scrollTop=0})
+   const b=el('button',tab,nav,()=>{this.tab=tab;this.spare=null;this.render();$('catalog').scrollTop=0})
    b.classList.toggle('active',this.tab===tab)
   }
   this.list();this.draw(msg)
@@ -173,7 +192,7 @@ export class Workshop{
    else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
-    const choose=()=>{this.selected=null;this.id=d.id;this.r=0;this.draw();for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
+    const choose=()=>{this.selected=null;this.spare=held?d.id:null;this.id=d.id;this.r=0;this.draw(held?d.name+' in storage · Sell one for 75% or mount it on the grid.':undefined);for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
     const b=row(d.id,d.name,d.info+' · '+d.mass+' wt · '+(d.power<0?'+':'')+(-d.power)+' W',locked?'Research':held?held+' owned':'✦ '+fmt(d.cost),choose)
     b.disabled=!!locked;b.classList.toggle('active',this.id===d.id);b.draggable=!locked
     b.ondragstart=e=>{if(this.id!==d.id)choose();e.dataTransfer.setData('text/plain',d.id)}
@@ -182,6 +201,10 @@ export class Workshop{
   c.scrollTop=y
  }
  draw(msg){
+  const sale=this.selected?.id||this.spare,sell=$('sell')
+  sell.disabled=!sale
+  sell.textContent=sale?'Sell ✦ '+fmt(resale(sale)):'Sell'
+  sell.title=sale?'Sell one '+parts[sale].name+' for 75% of its price':'Select a mounted part or a spare to sell'
   const b=build(this.m,this.g.tech),n=size(this.m),ctx=this.grid.getContext('2d')
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#192f26';ctx.fillRect(0,0,720,720)
   pose(b,{x:0,y:0,angle:-Math.PI/2},0)

@@ -1,5 +1,5 @@
-import { SAVE_KEY } from './config.js?v=0.11.5';
-import { hydrateState, newState } from './state.js?v=0.11.5';
+import { SAVE_KEY } from './config.js?v=0.11.6';
+import { hydrateState, newState } from './state.js?v=0.11.6';
 
 export function load(storage) {
   try {

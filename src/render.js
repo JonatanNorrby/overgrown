@@ -1,14 +1,68 @@
-import {landingTime,shot} from './geometry.js?v=0.11.5'
-import {bounds} from './lawn.js?v=0.11.5'
-import { machineArt,effect,sprite } from './art.js?v=0.11.5';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.11.5';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.11.5';
+import {landingTime,shot} from './geometry.js?v=0.11.6'
+import {bounds} from './lawn.js?v=0.11.6'
+import { machineArt,effect,sprite } from './art.js?v=0.11.6';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.11.6';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.11.6';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
 function ellipse(ctx,x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
 function round(ctx,x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function line(ctx,x1,y1,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+
+const dropColors=['#cbf768','#ffd05c','#ff8584']
+const dropColor=i=>dropColors[tiers.indexOf(terrain(i))]
+// Transparent 16 px sprites leave a one-pixel margin for pickup.
+const sheaf=[
+ '.........bb..b..',
+ '.......bbyb.by..',
+ '......bybybbyyb.',
+ '.....bywybywyb..',
+ '....bybyybyyb.b.',
+ '....bywybybbyyb.',
+ '...bbyybbyyybb..',
+ '..bybbrrrwyb....',
+ '...bybrrrbb.....',
+ '..byyybrrbyb....',
+ '.bywybybb.b.....',
+ '..bybywyb.......',
+ '.bybybyb........',
+ '.b.bybyb........',
+ '...b.b..........',
+ '................'
+]
+const thorns=[
+ '................',
+ '....b......b....',
+ '...brb..b.brb...',
+ 'b..bpb.bbbpb..b.',
+ 'brb.brbbrpb.brb.',
+ '.bprbbrrbbbrpb..',
+ '..bbrprbbrpbb.b.',
+ '...brbbrrbbrrrb.',
+ '.bbrpbrbbrprbb..',
+ 'brrbbrrpbrbb....',
+ '.b..brbbrrbrbb..',
+ '...brpb.brbbprb.',
+ '..brbb..bpb..bb.',
+ '..bb.....brb....',
+ '..........b.....',
+ '................'
+]
+const straw={b:'#63391c',y:'#ffbf38',w:'#fff4a8',r:'#ae5226'}
+const thorn={b:'#441f33',r:'#e34b59',p:'#ffac91'}
+function bundle(ctx,reeds,flip,gold){
+ const rows=reeds?sheaf:thorns,palette=reeds?straw:thorn
+ ctx.scale(flip?-1:1,1)
+ for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++){
+  const color=palette[rows[y][x]]
+  if(color){ctx.fillStyle=color;ctx.fillRect(x-8,y-8,1,1)}
+ }
+ if(gold){
+  ctx.fillStyle='#ffdc41';ctx.fillRect(1,-6,7,3);ctx.fillRect(3,-8,3,7)
+  ctx.fillStyle='#fff9ce';ctx.fillRect(4,-7,1,5);ctx.fillRect(2,-5,5,1)
+ }
+}
 
 export class Renderer {
   constructor(canvas,state,minimap){
@@ -178,7 +232,7 @@ export class Renderer {
   }
   mark(i){
     const map=this.mapLayer.getContext('2d')
-    map.fillStyle=!this.state.cut[i]?['#426730','#ac923f','#97485b'][tiers.indexOf(terrain(i))]:this.state.loose[i]?'#cbf768':'#b9cc83'
+    map.fillStyle=!this.state.cut[i]?['#426730','#ac923f','#97485b'][tiers.indexOf(terrain(i))]:this.state.loose[i]?dropColor(i):'#b9cc83'
     map.fillRect(i%COLS,Math.floor(i/COLS),1,1)
   }
   pile(ctx,i,h=0){
@@ -189,7 +243,14 @@ export class Renderer {
     ctx.save();ctx.translate(x,y)
     ctx.beginPath();ctx.rect(-9,-9-h,18,18+h);ctx.clip()
     ellipse(ctx,0,3,7,3.5,'#233d2466')
-    ctx.translate(0,-h);ctx.rotate((rand()-.5)*1.25)
+    ctx.translate(0,-h)
+    const zone=terrain(i)
+    if(zone!==tiers[0]){
+      bundle(ctx,zone===tiers[1],rand()<.5,gold)
+      ctx.restore()
+      return
+    }
+    ctx.rotate((rand()-.5)*1.25)
     ellipse(ctx,0,1,7,3.6,'#233b25')
     for(let k=0;k<13;k++){
       const dx=rand()*6-3,dy=3-k*.49,span=3+rand()*3
@@ -293,7 +354,7 @@ export class Renderer {
     round(ctx,DEPOT.x*sx-4,DEPOT.y*sy-3,8,6,1,'#ffde61')
     if(this.state.looseCount<=80&&this.state.looseCount){
       for(let i=0;i<TOTAL_CELLS;i++)if(this.state.loose[i]){
-        const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,'#e2ff86')
+        const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,dropColor(i))
       }
     }
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');

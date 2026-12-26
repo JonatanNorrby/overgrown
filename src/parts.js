@@ -91,6 +91,15 @@ export function validateGarage(g){
  !Array.isArray(g.plans)||g.plans.length>50||g.plans.some(m=>!valid(m)||typeof m.name!=='string'))throw Error('Invalid machine or blueprint')
  return g
 }
+export const resale=id=>Math.floor(parts[id].cost*.75)
+export function sellSpare(s,id){
+ const stock=s.garage.stock
+ if(!Object.hasOwn(parts,id)||!(stock[id]>0))throw Error('Select an owned part.')
+ const refund=resale(id)
+ stock[id]--
+ s.coins+=refund
+ return refund
+}
 // One transaction returns removed parts to inventory before pricing missing ones.
 export function refit(s,index,m,apply=false){
  const g=s.garage,old=g.fleet[index],stock={...g.stock}

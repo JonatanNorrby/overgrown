@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.11.5'
-import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.5'
-import {Workshop} from './workshop.js?v=0.11.5'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.11.5';
-import { newState } from './state.js?v=0.11.5';
-import { Renderer } from './render.js?v=0.11.5';
-import { Simulation } from './simulation.js?v=0.11.5';
-import { Input } from './input.js?v=0.11.5';
-import { UI } from './ui.js?v=0.11.5';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.5';
+import {edgeOffers,expand} from './lawn.js?v=0.11.6'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.6'
+import {Workshop} from './workshop.js?v=0.11.6'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.11.6';
+import { newState } from './state.js?v=0.11.6';
+import { Renderer } from './render.js?v=0.11.6';
+import { Simulation } from './simulation.js?v=0.11.6';
+import { Input } from './input.js?v=0.11.6';
+import { UI } from './ui.js?v=0.11.6';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.6';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');

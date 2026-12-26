@@ -301,3 +301,52 @@ test('workshop growth runs after refitting without moving or harvesting',()=>{
  assert.deepEqual(s.player,pos)
  assert.equal(a.time,0)
 })
+
+import {Workshop} from '../src/workshop.js'
+import {Renderer} from '../src/render.js'
+function testShop(s){
+ return Object.assign(Object.create(Workshop.prototype),{index:0,id:'blade',get:()=>s,commit(){},render(){},draw(){}})
+}
+test('selling a support stores its branch and undo restores parts and coins',()=>{
+ const s=rich()
+ refit(s,0,rig(tile('arm',1,0),tile('blade',2,0)),true)
+ const shop=testShop(s),before=structuredClone(s)
+ shop.place({x:1,y:0});shop.sell()
+ assert.equal(s.coins,before.coins+90)
+ assert.equal(shop.m.tiles.length,0)
+ assert.equal(shop.g.stock.arm,0)
+ assert.equal(shop.g.stock.blade,1)
+ shop.sell();assert.equal(s.coins,before.coins+90)
+ shop.undo();assert.deepEqual(s,before)
+})
+test('selling a mounted tool or stored spare pays once per copy and rounds down',()=>{
+ const s=rich()
+ refit(s,0,rig(tile('blade',1,0),tile('blade',-1,0)),true)
+ const shop=testShop(s),coins=s.coins
+ shop.place({x:1,y:0});shop.sell()
+ assert.equal(s.coins,coins+412)
+ assert.equal(shop.m.tiles.length,1)
+ shop.erase({x:-1,y:0})
+ assert.equal(shop.g.stock.blade,1)
+ shop.spare='blade';shop.sell();shop.sell()
+ assert.equal(s.coins,coins+824)
+ assert.equal(shop.g.stock.blade,0)
+ const saved=parseSave(exportSave(s))
+ assert.equal(saved.coins,coins+824)
+ assert.equal(saved.garage.stock.blade,0)
+ shop.undo();assert.equal(shop.g.stock.blade,1);assert.equal(s.coins,coins+412)
+})
+test('dropped crops have distinct sprites in flight and on the ground',()=>{
+ const pile=(i,h)=>{
+  const pixels=[]
+  const ctx=new Proxy({fillRect(x,y,w,d){pixels.push([this.fillStyle,x,y,w,d])}},{get:(o,k)=>o[k]??(()=>{})})
+  Renderer.prototype.pile.call({state:{seed:7}},ctx,i,h)
+  return pixels
+ }
+ for(const [i,color] of [[3051,'#ffbf38'],[0,'#e34b59']]){
+  const sprite=pile(i,0)
+  assert.ok(sprite.some(p=>p[0]===color))
+  assert.deepEqual(pile(i,12),sprite)
+  assert.notDeepEqual(pile(4551,0),sprite)
+ }
+})

@@ -1,4 +1,4 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.11.2';
+import { WORLD, COLS, ROWS, TOTAL_CELLS } from './config.js?v=0.11.3';
 const {margin,cell} = WORLD;
 
 export function centerOf(index) {

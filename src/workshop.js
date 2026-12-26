@@ -1,6 +1,6 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.2'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.2'
-import {prestigeStars,newState} from './state.js?v=0.11.2'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.3'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.3'
+import {prestigeStars,newState} from './state.js?v=0.11.3'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -196,7 +196,6 @@ export class Workshop{
   tag(n+' × '+n);tag('Load '+b.mass+'/'+b.capacity,b.mass>b.capacity);tag('Speed '+Math.round(b.speed))
   tag('Power '+b.demand+'/'+b.supply,b.demand>b.supply);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
   if(b.planting)tag('Growth +'+b.planting+'/s')
-  if(b.tiles.some(t=>['seed','water'].includes(t.id))&&!b.planting)tag('Needs planter',true)
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')
  }

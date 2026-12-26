@@ -1,9 +1,9 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.11.2';
-import { garage,validateGarage } from './parts.js?v=0.11.2';
-import { densePatch, goldenClover } from './field.js?v=0.11.2';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.11.3';
+import { garage,validateGarage } from './parts.js?v=0.11.3';
+import { densePatch, goldenClover } from './field.js?v=0.11.3';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.11.2'
+import {starter,bounds,growable} from './lawn.js?v=0.11.3'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())

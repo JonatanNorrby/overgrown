@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.11.2'
-import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.2'
-import {Workshop} from './workshop.js?v=0.11.2'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.11.2';
-import { newState } from './state.js?v=0.11.2';
-import { Renderer } from './render.js?v=0.11.2';
-import { Simulation } from './simulation.js?v=0.11.2';
-import { Input } from './input.js?v=0.11.2';
-import { UI } from './ui.js?v=0.11.2';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.2';
+import {edgeOffers,expand} from './lawn.js?v=0.11.3'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.3'
+import {Workshop} from './workshop.js?v=0.11.3'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.11.3';
+import { newState } from './state.js?v=0.11.3';
+import { Renderer } from './render.js?v=0.11.3';
+import { Simulation } from './simulation.js?v=0.11.3';
+import { Input } from './input.js?v=0.11.3';
+import { UI } from './ui.js?v=0.11.3';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.3';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -176,17 +176,13 @@ function frame(now){
   renderer.frame(sim,dt,camera);
   const b=sim.player.b
   const jets=b.nets.filter(n=>n.jets),fuel=jets.reduce((v,n)=>v+n.fuel,0)
-  const firing=jets.some(n=>n.lit),dry=jets.some(n=>!n.tanks)
+  const firing=jets.some(n=>n.lit)
   const heat=Math.round(b.heat)
   const label=b.tiles.length?'Power '+Math.round(b.power*100||0)+'% · Heat '+heat+'%'+(jets.length?' · Fuel '+fuel.toFixed(1):''):''
   const info=$('overdrive-indicator');info.hidden=!label
   if(info.textContent!==label)info.textContent=label
   info.style.setProperty('--heat',heat+'%')
   info.classList.toggle('hot',b.hot||heat>=75)
-  const warning=b.hot?'OVERHEATED · Cooling '+Math.ceil((b.heat-25)/18)+'s':heat>=75?'High heat · Ease off':dry?'Flamethrower needs a connected tank':jets.length&&fuel<.1?'Fuel recharging':b.demand&&b.power<.99?'Low power · Add a generator':''
-  const banner=$('warning')
-  banner.hidden=!warning
-  if(banner.textContent!==warning)banner.textContent=warning
   const flame=$('flame-button')
   flame.disabled=b.hot||!jets.some(n=>n.tanks&&n.fuel>.01)
   const caption=b.hot?'Cooling':firing?'Firing':flame.disabled?'No fuel':'♨ Flame · Q'

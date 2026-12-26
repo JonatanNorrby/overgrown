@@ -1,13 +1,13 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.11.0';
-import { garage,validateGarage } from './parts.js?v=0.11.0';
-import { densePatch, goldenClover } from './field.js?v=0.11.0';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,legacyStage } from './config.js?v=0.11.1';
+import { garage,validateGarage } from './parts.js?v=0.11.1';
+import { densePatch, goldenClover } from './field.js?v=0.11.1';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.11.0'
+import {starter,bounds,growable} from './lawn.js?v=0.11.1'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())
-  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true } };
+  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true, mouseSteering: false } };
 }
 
 const integer = (n, fallback=0, max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n,max) : fallback;
@@ -88,6 +88,7 @@ export function hydrateState(raw) {
   state.player.x=Math.min(box.right,Math.max(box.left,state.player.x))
   state.player.y=Math.min(box.bottom,Math.max(box.top,state.player.y))
   state.stats = { grass: integer(raw.stats?.grass), fields: integer(raw.stats?.fields) };
+  state.settings.mouseSteering = raw.settings?.mouseSteering === true;
   state.settings.effects = raw.settings?.effects !== false;
   return state;
 }

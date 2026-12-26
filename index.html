@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="A cozy incremental mowing game. Reclaim overgrown fields one blade at a time.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.11.0">
+  <link rel="stylesheet" href="./style.css?v=0.11.1">
 </head>
 <body>
   <div class="shell">
@@ -25,7 +25,7 @@
     </header>
     <main class="game-stage" id="game-stage">
       <section class="game-panel canvas-wrap" id="game-panel" aria-label="Mowing field">
-        <canvas id="field" width="960" height="600" tabindex="0" aria-label="Mowing field. Move your mouse or use WASD and arrow keys to mow grass. Touch and drag on mobile."></canvas>
+        <canvas id="field" width="960" height="600" tabindex="0" aria-label="Mowing field. Use WASD or arrow keys. Enable mouse steering in Settings. Touch and drag on mobile."></canvas>
         <div id="harvest">
           <div class="cargo"><strong id="bin"></strong><span id="pending"></span></div>
           <div class="bin-track"><div id="bin-fill"></div></div>
@@ -41,7 +41,7 @@
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#cbf768"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Reeds / brambles</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.11.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.11.1</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="shop" aria-label="Workshop">
@@ -60,6 +60,7 @@
     <form method="dialog" class="dialog-body">
       <div class="dialog-head"><h2 id="settings-heading">Settings</h2><button aria-label="Close settings" value="close">×</button></div>
       <p>Your progress is stored locally in this browser.</p>
+      <label class="check"><input type="checkbox" id="mouse-steering"> Mouse steering</label>
       <label class="check"><input type="checkbox" id="effects-toggle" checked> Grass particles and floating rewards</label>
       <button type="button" id="save-now">Save now</button>
       <button type="button" id="export-save">Export save</button>
@@ -72,6 +73,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.11.0"></script>
+  <script type="module" src="./src/main.js?v=0.11.1"></script>
 </body>
 </html>

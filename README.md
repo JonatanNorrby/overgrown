@@ -2,7 +2,7 @@
 
 [Play in your browser](https://jonatannorrby.github.io/overgrown/)
 
-Move with WASD, arrows, your pointer or a touch drag. Start on a 50 × 30 lawn. Drive to any fence to buy up to two strips per side. The first strip in each direction grows golden reeds worth 2 coins. The second grows red brambles worth 5. At corners the farther tier wins. Dense patches take 65% longer and pay double. Try a sickle bar for reeds or a flail mower for brambles. Partial cuts persist between passes. Click or drag to leave the fence. Golden clovers pay triple. Open Workshop with U and deploy with U, Escape or Deploy. The simulation pauses in the menus.
+Move with WASD or the arrow keys. Turn on Mouse steering in Settings to follow the cursor. Touchscreens support dragging. Start on a 50 × 30 lawn. Drive to any fence to buy up to two strips per side. The first strip in each direction grows golden reeds worth 2 coins. The second grows red brambles worth 5. At corners the farther tier wins. Dense patches take 65% longer and pay double. Try a sickle bar for reeds or a flail mower for brambles. Partial cuts persist between passes. Click or drag to leave the fence. Golden clovers pay triple. Open Workshop with U and deploy with U, Escape or Deploy. The simulation pauses in the menus.
 
 ## Harvest
 

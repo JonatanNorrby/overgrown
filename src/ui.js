@@ -1,5 +1,5 @@
-import {bounds} from './lawn.js?v=0.11.0'
-import {VERSION} from './config.js?v=0.11.0'
+import {bounds} from './lawn.js?v=0.11.1'
+import {VERSION} from './config.js?v=0.11.1'
 const $=id=>document.getElementById(id),fmt=new Intl.NumberFormat('en-US')
 export class UI{
  constructor(state){this.state=state;$('version').textContent=VERSION}
@@ -15,7 +15,7 @@ export class UI{
     $('progress-fill').style.width=percentage+'%';
     $('progress-track').setAttribute('aria-valuenow',percentage);
     $('field-hint').classList.toggle('gone',state.stats.grass>0)
-    $('hint-text').textContent='Mow with WASD or drag. Drive to a fence to expand.'
+    $('hint-text').textContent=state.settings.mouseSteering?'Steer with your mouse, WASD or arrows.':'Use WASD, arrows or touch. Drive to a fence to expand.'
     $('flame-button').hidden=!state.garage.fleet[0].tiles.some(t=>t.id==='fire')
   }
   saveStatus(ok, saveloadError=false){

@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.11.0'
-import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.0'
-import {Workshop} from './workshop.js?v=0.11.0'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.11.0';
-import { newState } from './state.js?v=0.11.0';
-import { Renderer } from './render.js?v=0.11.0';
-import { Simulation } from './simulation.js?v=0.11.0';
-import { Input } from './input.js?v=0.11.0';
-import { UI } from './ui.js?v=0.11.0';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.0';
+import {edgeOffers,expand} from './lawn.js?v=0.11.1'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.11.1'
+import {Workshop} from './workshop.js?v=0.11.1'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.11.1';
+import { newState } from './state.js?v=0.11.1';
+import { Renderer } from './render.js?v=0.11.1';
+import { Simulation } from './simulation.js?v=0.11.1';
+import { Input } from './input.js?v=0.11.1';
+import { UI } from './ui.js?v=0.11.1';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.11.1';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -24,7 +24,7 @@ const shop=new Workshop(()=>state,()=>{sim.fit();changed();ui.refresh();save()},
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
 },ids=>{renderer.grow(ids);changed()},indices=>{renderer.wear(indices);changed();},()=>{dirty=true;},(ids,paid)=>{renderer.harvest(ids,paid);changed()});
-const input=new Input(canvas,()=>!modalOpen(),()=>edgeOffers(state).length>0);
+const input=new Input(canvas,()=>!modalOpen(),()=>edgeOffers(state).length>0,()=>state.settings.mouseSteering);
 let landKey=''
 function updateOffers(){
   const offers=edgeOffers(state)
@@ -33,7 +33,7 @@ function updateOffers(){
   landKey=key;$('land').replaceChildren()
   if(offers.length){
     const help=document.createElement('span')
-    help.textContent='Click or drag on the lawn to steer away'
+    help.textContent=state.settings.mouseSteering?'Click or drag on the lawn to steer away':'Use WASD, arrows or a touch drag to steer away'
     $('land').append(help)
   }
   for(const o of offers){
@@ -73,7 +73,7 @@ function save(force=false) {
 function replaceState(next){
   state=next;renderer.state=state;sim.state=state;ui.state=state;
   renderer.rebuild();sim.reset();input.clear();
-  $('effects-toggle').checked=state.settings.effects;
+  syncSettings();
   changed();ui.refresh();return save(true);
 }
 function focusGame(){input.clear();canvas.focus({preventScroll:true})}
@@ -119,7 +119,18 @@ fullscreen.addEventListener('click',async()=>{
   }catch{refreshFullscreen();}
 });
 document.addEventListener('fullscreenchange',refreshFullscreen);
-$('effects-toggle').checked=state.settings.effects;
+function syncSettings(){
+  $('effects-toggle').checked=state.settings.effects;
+  $('mouse-steering').checked=state.settings.mouseSteering;
+  canvas.style.cursor=state.settings.mouseSteering?'crosshair':'default';
+  landKey=null;
+}
+syncSettings();
+$('mouse-steering').addEventListener('change',e=>{
+  input.clear();
+  state.settings.mouseSteering=e.target.checked;
+  syncSettings();changed();save();
+});
 $('effects-toggle').addEventListener('change',e=>{state.settings.effects=e.target.checked;if(!e.target.checked){renderer.particles=[];renderer.labels=[];}changed();save();});
 $('save-now').addEventListener('click',()=>{
   if(saveBlocked&&!confirm('Replace the unreadable local save with your current game?'))return;

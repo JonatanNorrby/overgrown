@@ -1,10 +1,11 @@
 const keys = new Map([['w',[0,-1]],['arrowup',[0,-1]],['s',[0,1]],['arrowdown',[0,1]],['a',[-1,0]],['arrowleft',[-1,0]],['d',[1,0]],['arrowright',[1,0]]]);
 
 export class Input {
-  constructor(canvas, canPlay,atFence=()=>false) {
+  constructor(canvas, canPlay,atFence=()=>false,mouseSteering=()=>false) {
     this.pointer=null; this.held=new Set(); this.canvas=canvas; this.flame=false;
     const update=e=>{
       if(!canPlay()||this.held.size)return;
+      if(e.pointerType!=='touch'&&!mouseSteering())return;
       // Let the pointer reach the purchase button without steering away.
       if(e.type==='pointermove'&&!e.buttons&&atFence()){this.pointer=null;return}
       const r=canvas.getBoundingClientRect();

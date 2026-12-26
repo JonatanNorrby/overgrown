@@ -1,7 +1,7 @@
-import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.0'
-import {geometry,pickup,tiles} from './geometry.js?v=0.11.0'
-import {sprite,machineArt,mounted,footprint} from './art.js?v=0.11.0'
-import {prestigeStars,newState} from './state.js?v=0.11.0'
+import {binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.1'
+import {geometry,pickup,tiles} from './geometry.js?v=0.11.1'
+import {sprite,machineArt,mounted,footprint} from './art.js?v=0.11.1'
+import {prestigeStars,newState} from './state.js?v=0.11.1'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)

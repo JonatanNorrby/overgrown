@@ -6,7 +6,7 @@ A cozy incremental mowing game. Reclaim overgrown fields, collect leaf coins, bu
 
 **[Play Overgrown in your browser](https://jonatannorrby.github.io/overgrown/)** — no downloads or installation needed.
 
-Move your mouse over the field to steer your mower, use WASD / arrow keys, or touch and drag. Every patch pays leaf coins. Clearing 100% of a field awards a bonus and unlocks the next one.
+Move your mouse over the field to steer your mower, use WASD / arrow keys, or touch and drag. The field fills the available viewport without cropping; in portrait it rotates to make the most of the screen. Open the upgrade menu any time using **Upgrades** or **U**; mowing pauses while the menu is open. Close it using **Resume mowing**, **Escape**, or **U**. The fullscreen button enters or exits browser fullscreen where supported. Every patch pays leaf coins. Clearing 100% of a field awards a bonus and unlocks the next one.
 
 Every fifth field is a challenge field with denser, tougher grass and boosted rewards. Thick patches require sustained contact or several passes, pay double their normal value, and retain partial cutting progress. Upgrades are grouped into three categories: mower (width, speed, blade power), earnings (coin yield, completion bonuses, lucky triple-coin patches), and crew (autonomous mowers, buddy motors, buddy decks). The game autosaves to browser localStorage every three seconds, when upgrading/completing a field, and when leaving the page. The settings menu includes save export/import and a full reset. Offline earnings are not implemented.
 
@@ -40,6 +40,7 @@ In the repository, open **Settings → Pages**, choose **Deploy from a branch**,
 - `src/simulation.js`: player / helper movement and mowing.
 - `src/render.js`: layered canvas artwork, deterministic terrain, grass, mower sprites, particles.
 - `src/input.js`: mouse, touch and keyboard input.
+- `src/viewport.js`: viewport fitting, portrait rotation and input coordinate transforms.
 - `src/save.js`: versioned serialization, loading and local storage.
 - `src/ui.js`: DOM controls, stats and upgrade display.
 - `src/main.js`: bootstrapping, lifecycle, autosave and the game loop.

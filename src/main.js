@@ -1,12 +1,14 @@
-import { load, persist, exportSave, parseSave } from './save.js?v=0.2.0';
-import { purchase, advanceField, newState } from './state.js?v=0.2.0';
-import { Renderer } from './render.js?v=0.2.0';
-import { Simulation } from './simulation.js?v=0.2.0';
-import { Input } from './input.js?v=0.2.0';
-import { UI } from './ui.js?v=0.2.0';
+import { load, persist, exportSave, parseSave } from './save.js?v=0.3.0';
+import { purchase, advanceField, newState } from './state.js?v=0.3.0';
+import { Renderer } from './render.js?v=0.3.0';
+import { Simulation } from './simulation.js?v=0.3.0';
+import { Input } from './input.js?v=0.3.0';
+import { UI } from './ui.js?v=0.3.0';
+import { mountViewport } from './viewport.js?v=0.3.0';
 
 const $=id=>document.getElementById(id);
-const canvas=$('field'), settings=$('settings');
+const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
+const modalOpen=()=>settings.open||upgradeMenu.open;
 let storage;
 try { storage=window.localStorage; } catch { storage={getItem(){throw Error('Storage disabled')},setItem(){throw Error('Storage disabled')}}; }
 const loaded=load(storage);
@@ -20,7 +22,8 @@ const ui=new UI(state,id=>{
 const sim=new Simulation(state,(indices,result,actor)=>{
   renderer.cut(indices,result,actor);changed();
 },()=>{changed();ui.refresh();save();input.clear();},indices=>{renderer.wear(indices);changed();});
-const input=new Input(canvas,()=>!settings.open&&!sim.finished);
+const input=new Input(canvas,()=>!modalOpen()&&!sim.finished);
+mountViewport($('game-stage'),$('game-panel'),canvas,()=>input.clear());
 function changed(){dirty=true;uiDirty=true;}
 function save(force=false) {
   if(saveBlocked&&!force){ui.saveStatus(false,true);return false;}
@@ -37,7 +40,51 @@ function replaceState(next){
 $('next-field').addEventListener('click',()=>{
   if(advanceField(state)){renderer.rebuild();sim.reset();input.clear();changed();ui.refresh();save();canvas.focus({preventScroll:true});}
 });
+function focusGame(){
+  input.clear();
+  (sim.finished?$('next-field'):canvas).focus({preventScroll:true});
+}
+function toggleUpgrades(){
+  if(settings.open)return;
+  if(upgradeMenu.open){upgradeMenu.close();return;}
+  input.clear();ui.refresh();upgradeMenu.showModal();
+  $('upgrade-toggle').setAttribute('aria-expanded','true');
+}
+$('upgrade-toggle').addEventListener('click',toggleUpgrades);
+$('upgrade-close').addEventListener('click',()=>upgradeMenu.close());
+$('resume-game').addEventListener('click',()=>upgradeMenu.close());
+upgradeMenu.addEventListener('close',()=>{
+  $('upgrade-toggle').setAttribute('aria-expanded','false');
+  if(!settings.open)focusGame();
+});
+upgradeMenu.addEventListener('click',e=>{
+  if(e.target!==upgradeMenu)return;
+  const r=upgradeMenu.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)upgradeMenu.close();
+});
+window.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()!=='u'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches('input,textarea,select,[contenteditable="true"]'))return;
+  if(!settings.open){e.preventDefault();toggleUpgrades();}
+});
 $('settings-toggle').addEventListener('click',()=>{input.clear();settings.showModal();});
+settings.addEventListener('close',focusGame);
+const fullscreen=$('fullscreen-toggle');
+fullscreen.hidden=!document.fullscreenEnabled||typeof document.documentElement.requestFullscreen!=='function';
+function refreshFullscreen(){
+  const active=!!document.fullscreenElement;
+  fullscreen.textContent=active?'↙':'⛶';
+  fullscreen.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+  fullscreen.title=active?'Exit fullscreen':'Enter fullscreen';
+  input.clear();
+}
+fullscreen.addEventListener('click',async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    focusGame();
+  }catch{refreshFullscreen();}
+});
+document.addEventListener('fullscreenchange',refreshFullscreen);
 $('effects-toggle').checked=state.settings.effects;
 $('effects-toggle').addEventListener('change',e=>{state.settings.effects=e.target.checked;if(!e.target.checked){renderer.particles=[];renderer.labels=[];}changed();save();});
 $('save-now').addEventListener('click',()=>{
@@ -67,7 +114,7 @@ ui.refresh();if(loaded.error)ui.saveStatus(false,true);else save();
 let previous=performance.now(),uiClock=0;
 function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);previous=now;
-  if(!settings.open&&!document.hidden)sim.step(dt,input);
+  if(!modalOpen()&&!document.hidden)sim.step(dt,input);
   renderer.frame(sim,dt);
   uiClock+=dt;
   if(uiDirty&&uiClock>.09){ui.refresh();uiDirty=false;uiClock=0;}

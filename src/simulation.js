@@ -1,6 +1,6 @@
-import { WORLD, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.2.0';
-import { cellsInRadius, centerOf, nearestUncut, densePatch } from './field.js?v=0.2.0';
-import { cutCells, claimField } from './state.js?v=0.2.0';
+import { WORLD, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.3.0';
+import { cellsInRadius, centerOf, nearestUncut, densePatch } from './field.js?v=0.3.0';
+import { cutCells, claimField } from './state.js?v=0.3.0';
 
 function mover(x,y) { return {x,y,angle:-Math.PI/2,target:-1}; }
 function move(actor,target,speed,dt){

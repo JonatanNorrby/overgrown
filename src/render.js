@@ -1,5 +1,5 @@
-import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.2.0';
-import { centerOf, seeded, densePatch, cellRandom } from './field.js?v=0.2.0';
+import { WORLD, COLS, ROWS, TOTAL_CELLS, fieldConfig, equipment } from './config.js?v=0.3.0';
+import { centerOf, seeded, densePatch, cellRandom } from './field.js?v=0.3.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};

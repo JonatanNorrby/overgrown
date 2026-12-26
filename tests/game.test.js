@@ -143,3 +143,22 @@ test('helpers finish a challenge field including all dense patches without input
   assert.ok(s.claimedBonus>0);
   advanceField(s,901);assert.ok(s.work.every(v=>v===0));assert.equal(s.claimedBonus,null);
 });
+
+test('viewport fits the full field in landscape and portrait without cropping',async()=>{
+  const {fitField,pointerToWorld,directionToWorld}=await import('../src/viewport.js');
+  const landscape=fitField(1440,810);
+  assert.equal(landscape.rotated,false);assert.ok(landscape.width<=1440&&landscape.height<=810);
+  assert.equal(landscape.canvasWidth/landscape.canvasHeight,1.6);
+  const portrait=fitField(390,720);
+  assert.equal(portrait.rotated,true);assert.ok(portrait.width<=390&&portrait.height<=720);
+  assert.equal(portrait.canvasWidth/portrait.canvasHeight,1.6);
+  const rect={left:10,top:20,width:390,height:624};
+  assert.deepEqual(pointerToWorld(400,20,rect,true),{x:0,y:0});
+  assert.deepEqual(pointerToWorld(10,644,rect,true),{x:960,y:600});
+  assert.deepEqual(pointerToWorld(205,332,rect,true),{x:480,y:300});
+  assert.deepEqual(pointerToWorld(205,332,rect,false),{x:480,y:300});
+  assert.deepEqual(directionToWorld(1,0,true),{x:0,y:-1});
+  assert.deepEqual(directionToWorld(0,1,true),{x:1,y:-0});
+  assert.deepEqual(directionToWorld(0,-1,false),{x:0,y:-1});
+  assert.equal(pointerToWorld(0,0,{width:0,height:0},false),null);
+});

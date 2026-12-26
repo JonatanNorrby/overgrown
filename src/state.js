@@ -1,5 +1,5 @@
-import { UPGRADES, SAVE_SCHEMA, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.2.0';
-import { densePatch, cellRandom } from './field.js?v=0.2.0';
+import { UPGRADES, SAVE_SCHEMA, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.3.0';
+import { densePatch, cellRandom } from './field.js?v=0.3.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
 export function newState(seed = newSeed()) {

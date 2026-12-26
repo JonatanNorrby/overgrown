@@ -1,5 +1,5 @@
 // All balance values and progression content live here.
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const WORLD = Object.freeze({ width: 960, height: 600, margin: 30, cell: 18 });
 export const COLS = Math.floor((WORLD.width - WORLD.margin * 2) / WORLD.cell);
 export const ROWS = Math.floor((WORLD.height - WORLD.margin * 2) / WORLD.cell);

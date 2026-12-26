@@ -1,4 +1,4 @@
-import { VERSION, UPGRADES, UPGRADE_GROUPS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.2.0';
+import { VERSION, UPGRADES, UPGRADE_GROUPS, TOTAL_CELLS, fieldConfig, upgradeCost, upgradeUnlocked, equipment, completionBonus } from './config.js?v=0.3.0';
 
 const $=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('en-US');
@@ -31,6 +31,7 @@ export class UI {
     const state=this.state,stage=fieldConfig(state.fieldIndex);
     const gear=equipment(state.levels);
     $('coins').textContent=fmt.format(state.coins);
+    $('menu-coins').textContent=fmt.format(state.coins);
     $('lifetime').textContent=fmt.format(state.stats.grass);
     $('fields').textContent=fmt.format(state.stats.fields);
     $('field-number').textContent='FIELD '+String(state.fieldIndex+1).padStart(2,'0')+(stage.challenge?' · CHALLENGE':'');
@@ -47,6 +48,10 @@ export class UI {
     $('progress-track').setAttribute('aria-valuenow',percentage);
     $('field-hint').classList.toggle('gone',count>0);
     $('hint-text').textContent=stage.challenge?'Hold over thick grass to clear it':'Move over the grass to mow';
+    const affordable=UPGRADES.filter(u=>upgradeUnlocked(u,state.levels) && state.levels[u.id]<u.max && state.coins>=upgradeCost(u,state.levels[u.id])).length;
+    $('upgrade-count').hidden=affordable===0;
+    $('upgrade-count').textContent=String(affordable);
+    $('upgrade-toggle').setAttribute('aria-label',affordable?'Open upgrades ('+affordable+' affordable)':'Open upgrades');
     for(const group of UPGRADE_GROUPS){
       const tab=this.tabs.get(group.id);
       const hasAffordable=UPGRADES.some(u=>u.group===group.id && upgradeUnlocked(u,state.levels) && state.levels[u.id]<u.max && state.coins>=upgradeCost(u,state.levels[u.id]));

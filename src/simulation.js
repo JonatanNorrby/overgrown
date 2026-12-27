@@ -1,11 +1,11 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.14.0'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.14.0'
-import {TOTAL_CELLS,terrain,tiers,DEPOT,atDepot} from './config.js?v=0.14.0'
-import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.14.0'
-import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.14.0'
-import {equipment,growLocal} from './irrigation.js?v=0.14.0'
-import {deliver,dispatch} from './couriers.js?v=0.14.0'
-import {collect,unload,cutCells} from './state.js?v=0.14.0'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.15.0'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.15.0'
+import {TOTAL_CELLS,terrain,tiers,DEPOT,atDepot} from './config.js?v=0.15.0'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.15.0'
+import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.15.0'
+import {equipment,growLocal} from './irrigation.js?v=0.15.0'
+import {deliver,dispatch} from './couriers.js?v=0.15.0'
+import {collect,unload,cutCells} from './state.js?v=0.15.0'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -60,10 +60,10 @@ export class Simulation{
   })
   this.player=this.actors[0];this.helpers=this.actors.slice(1)
  }
- contact(ids,a,amount,tool){
+ contact(ids,a,amount,tool,weed=a.b?.weed){
   const done=[],partial=[],s=this.state
   for(const i of ids){
-   if(s.cut[i])continue
+   if(s.cut[i]||(weed&&terrain(i)!==weed))continue
    const hard=terrain(i)===tiers[2]
    const strength=tool==='sickle'?(hard?2:5):tool==='flail'?(hard?12:4):1
    if(!this.resistance[i]||(s.work[i]+=amount*strength*(this.frost.has(i)?3:1)/this.resistance[i])>=1)done.push(i)
@@ -102,18 +102,20 @@ export class Simulation{
  }
  target(a,reserved){
   const cut=this.state.cut,b=a.b,mode=b.auto?b.m.mode:'Nearest'
+  const matches=j=>!b.weed||terrain(j)===b.weed
   let i=-1
   const borderCells=this.border
   if(mode==='Perimeter'){
-   while(a.edge<borderCells.length&&cut[borderCells[a.edge]])a.edge++
+   while(a.edge<borderCells.length&&(cut[borderCells[a.edge]]||!matches(borderCells[a.edge])||reserved.has(borderCells[a.edge])))a.edge++
    i=borderCells[a.edge]??-1
   }
-  if(mode==='Thick grass'||mode==='Isolated')i=nearestUncut(cut,a.x,a.y,reserved,j=>mode==='Thick grass'?this.resistance[j]:isolated(cut,j))
-  if(i<0)i=nearestUncut(cut,a.x,a.y,reserved)
+  if(mode==='Thick grass'||mode==='Isolated')i=nearestUncut(cut,a.x,a.y,reserved,j=>matches(j)&&(mode==='Thick grass'?this.resistance[j]:isolated(cut,j)))
+  if(i<0)i=nearestUncut(cut,a.x,a.y,reserved,matches)
   return i
  }
  tools(a,dt){
   const b=a.b,s=this.state,A=this.effects
+  const eligible=i=>!s.cut[i]&&(!b.weed||terrain(i)===b.weed)
   let supply=b.supply
   for(const other of this.actors)if(a!==other&&b.demand>b.supply&&dist(a,other)<relay)supply+=other.share
   supply-=a.share*a.clients
@@ -149,14 +151,14 @@ export class Simulation{
    if(b.auto&&['fire','laser','oil','frost','launcher','boom','saw'].includes(id)){
     if(t.aim==null||s.cut[t.aim]||this.time>=t.rescan){
      t.rescan=this.time+.25
-     t.aim=tiles(x,y,0,geometry(b,{id:"cpu"})).filter(i=>!s.cut[i]).sort((i,j)=>dist(p,centerOf(i))-dist(p,centerOf(j)))[0]??-1
+     t.aim=tiles(x,y,0,geometry(b,{id:"cpu"})).filter(eligible).sort((i,j)=>dist(p,centerOf(i))-dist(p,centerOf(j)))[0]??-1
     }
     if(t.aim>=0){const q=centerOf(t.aim);t.dir=Math.atan2(q.y-y,q.x-x)}
    }
    const angle=t.dir,ux=Math.cos(angle),uy=Math.sin(angle)
    const g=geometry(b,t,power)
    const area=()=>tiles(x,y,angle,g)
-   const hit=(ids,n=dt*strength)=>this.contact(ids,p,n,id)
+   const hit=(ids,n=dt*strength)=>this.contact(ids,p,n,id,b.weed)
    const warm=n=>heat+=n*(t.cooled ? .45 : 1)
    if(['sickle','flail','blade'].includes(id))hit(area())
    if(id==='vac')this.gather(x,y,angle,g,false,a)
@@ -182,14 +184,14 @@ export class Simulation{
    if(id==='coil'&&t.timer<=0){
     let last=p;const ids=[]
     for(let k=0;k<12;k++){
-     const i=tiles(last.x,last.y,k?0:angle,k?hop:g).find(i=>!s.cut[i]&&!ids.includes(i))
+     const i=tiles(last.x,last.y,k?0:angle,k?hop:g).find(i=>eligible(i)&&!ids.includes(i))
      if(i===undefined)break
      ids.push(i);const to=centerOf(i);A.push({kind:'arc',from:last,to,life:.35});last=to
     }
     hit(ids,.25);t.timer=3
    }
    if((id==='boom'||id==='launcher')&&t.timer<=0){
-    this.shots.push({x,y,ux,uy,id,age:0});t.timer=id==='boom'?4:2
+    this.shots.push({x,y,ux,uy,id,age:0,weed:b.weed});t.timer=id==='boom'?4:2
    }
   }
   b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100){b.hot=true;for(const n of b.nets)n.lit=false}
@@ -222,7 +224,11 @@ export class Simulation{
     if(cleanup)dest=this.scavenger(a,claimed)
     a.sweeping=!!dest
     if(!dest&&(mode!=='Collect'||(index===0&&this.actors.every(v=>v.b.auto&&v.b.m.mode==='Collect')))){
-     if(a.target<0||s.cut[a.target]||reserved.has(a.target))a.target=this.target(a,reserved)
+     if(a.target>=0&&(s.cut[a.target]||reserved.has(a.target)))a.target=-1
+     if(a.target<0&&this.time>=a.scan){
+      a.target=this.target(a,reserved)
+      a.scan=a.target<0?this.time+.4:0
+     }
      if(a.target>=0){
       reserved.add(a.target);dest=centerOf(a.target);cutting=true
      }
@@ -232,7 +238,7 @@ export class Simulation{
     if(!dest&&n&&!courier&&!this.landing.size)a.returning=true
    }
    if(a.returning)dest=DEPOT
-   a.job=a.returning?'Returning to sell':full?'Waiting for drone':cutting?'Mowing':dest?'Collecting':'Idle'
+   a.job=a.returning?'Returning to sell':full?'Waiting for drone':cutting?'Mowing':dest?'Collecting':a.b.weed&&mode!=='Collect'?'Waiting for '+a.b.weed.name.toLowerCase():'Idle'
    if(dest&&move(a,dest,dt,this.box)&&a===p){s.player={x:p.x,y:p.y};this.onMove()}
    pose(a.b,a,this.time)
    if(cutting)this.contact(tiles(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
@@ -251,7 +257,7 @@ export class Simulation{
    const travel=t=>shotSpeed*(s.id==='boom'?Math.min(t,flight-t):t)
    const delta=travel(next)-travel(s.age)
    s.x+=s.ux*delta;s.y+=s.uy*delta;s.age=next
-   this.contact(tiles(s.x,s.y,Math.atan2(s.uy,s.ux),shot),s,dt*2)
+   this.contact(tiles(s.x,s.y,Math.atan2(s.uy,s.ux),shot),s,dt*2,s.id,s.weed)
   }
   this.shots=this.shots.filter(s=>s.age<flight)
   for(const a of this.actors){

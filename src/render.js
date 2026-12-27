@@ -1,9 +1,9 @@
-import {equipment} from './irrigation.js?v=0.14.0'
-import {landingTime,shot} from './geometry.js?v=0.14.0'
-import {bounds} from './lawn.js?v=0.14.0'
-import { machineArt,effect,sprite } from './art.js?v=0.14.0';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.14.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.14.0';
+import {equipment} from './irrigation.js?v=0.15.0'
+import {landingTime,shot} from './geometry.js?v=0.15.0'
+import {bounds} from './lawn.js?v=0.15.0'
+import { machineArt,effect,sprite } from './art.js?v=0.15.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.15.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.15.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};

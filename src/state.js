@@ -1,11 +1,11 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.14.0';
-import {newAirFleet,newCourier,deliver,dronePrice} from './couriers.js?v=0.14.0'
-import {validateSites} from './irrigation.js?v=0.14.0'
-import { garage,validateGarage,graph } from './parts.js?v=0.14.0';
-import { densePatch, goldenClover } from './field.js?v=0.14.0';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.15.0';
+import {newAirFleet,newCourier,deliver,dronePrice} from './couriers.js?v=0.15.0'
+import {validateSites} from './irrigation.js?v=0.15.0'
+import { garage,validateGarage,graph } from './parts.js?v=0.15.0';
+import { densePatch, goldenClover } from './field.js?v=0.15.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.14.0'
+import {starter,bounds,growable} from './lawn.js?v=0.15.0'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())

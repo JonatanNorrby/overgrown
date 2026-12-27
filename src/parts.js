@@ -1,4 +1,5 @@
-import {newAirFleet,validateAir} from './couriers.js?v=0.14.0'
+import {newAirFleet,validateAir} from './couriers.js?v=0.15.0'
+import {tiers} from './config.js?v=0.15.0'
 // Cost, mass, power demand and behavior are shared by the shop and field.
 export const parts={}
 function group(category,rows){
@@ -43,6 +44,7 @@ group('Tools',[
  ['oil','Oil sprayer',1700,2,1,'Coat grass for 6 seconds. Flame spreads across oiled neighbors.']
 ])
 group('Support',[
+ ['gps','GPS receiver',1800,1,1,'Choose a weed type above the grid. Cuts only that type and waits for regrowth. No control unit needed.'],
  ['tank','Gas tank',900,3,0,'Regenerates fuel. More connected tanks widen and lengthen flames.'],
  ['gen','Generator',1450,5,-5,'Supply 5 power. Nearby robots share spare output.'],
  ['battery','Battery',1100,3,0,'Store 25 spare energy for periods of high demand.'],
@@ -103,6 +105,7 @@ export function graph(m){
 export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow','Collect']
 export function valid(m){
  if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles))return false
+ if(m.weed!=null&&!tiers.some(t=>t.name===m.weed))return false
  if(m.tiles.some(p=>!p||(!p.x&&!p.y)||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
  return new Set(m.tiles.map(slot)).size===m.tiles.length&&!graph(m).left.size
 }
@@ -171,7 +174,7 @@ export function build(m,tech=[]){
  const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
  const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
- return {tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:['robot','advanced'].includes(m.type)?18:23}
+ return {tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,weed:count(m,'gps')?tiers.find(t=>t.name===m.weed):null,auto:!!count(m,'cpu'),m,unit:['robot','advanced'].includes(m.type)?18:23}
 }
 export function pose(b,a,time){
  const base=a.angle+Math.PI/2

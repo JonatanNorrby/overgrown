@@ -1,4 +1,4 @@
-import {DEPOT,atDepot,WORLD} from './config.js?v=0.14.0'
+import {DEPOT,atDepot,WORLD} from './config.js?v=0.15.0'
 
 export const newAirFleet=()=>({ships:[],rotors:0,winch:0,racks:0})
 export const newCourier=()=>({x:DEPOT.x,y:DEPOT.y,count:0,value:0,stops:0,target:-1,returning:false})

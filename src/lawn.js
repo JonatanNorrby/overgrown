@@ -1,4 +1,4 @@
-import {COLS,ROWS,WORLD,TOTAL_CELLS} from './config.js?v=0.14.0'
+import {COLS,ROWS,WORLD,TOTAL_CELLS} from './config.js?v=0.15.0'
 export const directions=['North','East','South','West']
 export const starter=()=>[0,0,0,0]
 export const growthSeconds=.75

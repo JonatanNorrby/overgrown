@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17291e">
   <meta name="description" content="Manage a fleet of mowing robots. Customize cutters, grow your lawn and automate deliveries.">
   <title>Overgrown — A little more green</title>
-  <link rel="stylesheet" href="./style.css?v=0.14.0">
+  <link rel="stylesheet" href="./style.css?v=0.15.0">
 </head>
 <body>
   <div class="shell">
@@ -48,14 +48,14 @@
     <footer class="statusbar">
       <div class="field-footer"><span><span class="legend grass"></span> Uncut grass</span><span><span class="legend" style="background:#cbf768"></span> Clippings</span><span id="dense-legend" hidden><span class="legend dense"></span> Reeds / brambles</span><span><span class="legend cut"></span> Mown lawn</span></div>
       <p class="field-description" id="field-description">A little overgrown. Nothing you can't handle.</p>
-      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.14.0</span></span></div>
+      <div class="status-right"><span id="save-status" class="save-status" role="status">● Local save ready</span><span class="version-label">v<span id="version">0.15.0</span></span></div>
     </footer>
   </div>
   <dialog id="upgrade-menu" class="shop" aria-label="Workshop">
     <header><h2>Workshop</h2><strong id="menu-coins"></strong><button id="resume-game" class="primary">Deploy ↗</button><button id="upgrade-close" aria-label="Close workshop">×</button></header>
     <div class="bench">
       <section class="drawing">
-        <div class="toolbar"><select id="fleet" aria-label="Machine"></select><button id="rotate">Rotate R</button><button id="remove">Remove</button><button id="undo">Undo</button></div>
+        <div class="toolbar"><select id="fleet" aria-label="Machine"></select><select id="gps-target" aria-label="GPS weed target" hidden></select><button id="rotate">Rotate R</button><button id="remove">Remove</button><button id="undo">Undo</button></div>
         <div class="board"><canvas id="grid" width="720" height="720" aria-label="Machine grid, front faces up"></canvas></div>
         <div class="toolbar"><div class="zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit-view">Fit all</button><button id="zoom-in" aria-label="Zoom in">+</button></div><select id="program" aria-label="Robot program"></select><button id="sell" disabled>Sell</button><button id="clear-build">Strip parts</button></div>
         <div class="performance" aria-live="polite">
@@ -82,6 +82,6 @@
       <p id="settings-status" role="status"></p>
     </form>
   </dialog>
-  <script type="module" src="./src/main.js?v=0.14.0"></script>
+  <script type="module" src="./src/main.js?v=0.15.0"></script>
 </body>
 </html>

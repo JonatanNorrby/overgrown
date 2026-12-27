@@ -1,12 +1,12 @@
-import {frames} from './parts.js?v=0.14.0'
-import {Workshop} from './workshop.js?v=0.14.0'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.14.0';
-import { newState } from './state.js?v=0.14.0';
-import { Renderer } from './render.js?v=0.14.0';
-import { Simulation } from './simulation.js?v=0.14.0';
-import { FieldControls } from './input.js?v=0.14.0';
-import { UI } from './ui.js?v=0.14.0';
-import { mountViewport } from './viewport.js?v=0.14.0';
+import {frames} from './parts.js?v=0.15.0'
+import {Workshop} from './workshop.js?v=0.15.0'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.15.0';
+import { newState } from './state.js?v=0.15.0';
+import { Renderer } from './render.js?v=0.15.0';
+import { Simulation } from './simulation.js?v=0.15.0';
+import { FieldControls } from './input.js?v=0.15.0';
+import { UI } from './ui.js?v=0.15.0';
+import { mountViewport } from './viewport.js?v=0.15.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -53,7 +53,7 @@ function updateCargo(){
   const ships=state.garage.air.ships
   $('dispatch').hidden=!ships.length
   $('dispatch').textContent='In flight '+ships.reduce((n,d)=>n+d.count,0)+' · ✦ '+ships.reduce((n,d)=>n+d.value,0)
-  $('guide').textContent=a.job+(a.b.tiles.length?' · '+Math.round(a.b.power*100)+'% power · '+Math.round(a.b.heat)+'% heat':'')
+  $('guide').textContent=a.job+(a.b.weed?' · GPS '+a.b.weed.name:'')+(a.b.tiles.length?' · '+Math.round(a.b.power*100)+'% power · '+Math.round(a.b.heat)+'% heat':'')
   $('field-description').textContent=sim.actors.length+(sim.actors.length===1?' robot · ':' robots · ')+state.looseCount+' loose · '+state.sold.toLocaleString()+' sold'
 }
 mountViewport($('game-stage'),$('game-panel'),canvas,()=>{field.down=null})

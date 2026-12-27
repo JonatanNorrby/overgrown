@@ -1,8 +1,8 @@
-import {COLS,WORLD,tiers} from './config.js?v=0.14.0'
-import {edgeOffers,expand} from './lawn.js?v=0.14.0'
-import {equipment,install,sellSite,fits} from './irrigation.js?v=0.14.0'
-import {centerOf} from './field.js?v=0.14.0'
-import {pointerToWorld} from './viewport.js?v=0.14.0'
+import {COLS,WORLD,tiers} from './config.js?v=0.15.0'
+import {edgeOffers,expand} from './lawn.js?v=0.15.0'
+import {equipment,install,sellSite,fits} from './irrigation.js?v=0.15.0'
+import {centerOf} from './field.js?v=0.15.0'
+import {pointerToWorld} from './viewport.js?v=0.15.0'
 
 const $=id=>document.getElementById(id)
 const clamp=(v,l,r)=>Math.max(l,Math.min(r,v))

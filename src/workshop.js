@@ -1,8 +1,8 @@
-import {dronePrice,buyDrone,upgrades} from './couriers.js?v=0.14.0'
-import {tiers} from './config.js?v=0.14.0'
-import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.14.0'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.14.0'
-import {prestigeStars,newState} from './state.js?v=0.14.0'
+import {dronePrice,buyDrone,upgrades} from './couriers.js?v=0.15.0'
+import {tiers} from './config.js?v=0.15.0'
+import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.15.0'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.15.0'
+import {prestigeStars,newState} from './state.js?v=0.15.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -39,6 +39,7 @@ export class Workshop{
    if(!this.pan&&!this.drag)this.zoom(e.deltaY>0?1.2:1/1.2,e)
   }
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
+  $('gps-target').onchange=e=>this.edit(m=>{m.weed=e.target.value||null})
   $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
   $('rotate').onclick=()=>this.rotate()
   $('remove').onclick=()=>{if(this.selected)this.erase(this.selected);else{this.id=null;this.spare=null;this.draw('Tap a tile to return it to inventory.')}}
@@ -171,6 +172,15 @@ export class Workshop{
   fleet.replaceChildren();program.replaceChildren();nav.replaceChildren()
   this.g.fleet.forEach((m,i)=>el('option','R'+String(i+1).padStart(2,'0')+' · '+frames[m.type][0],fleet).value=i)
   fleet.value=this.index
+  const gps=$('gps-target')
+  gps.hidden=!count(this.m,'gps')
+  gps.replaceChildren()
+  if(!gps.hidden){
+   el('option','GPS · All weeds',gps).value=''
+   for(const t of tiers)el('option','GPS · '+t.name,gps).value=t.name
+   gps.value=this.m.weed||''
+   gps.title='Only cut the selected weed. Loose clippings of any type can still be collected.'
+  }
   for(const mode of modes)if(this.index||mode!=='Follow')el('option',mode,program)
   program.value=this.m.mode;program.hidden=false;program.disabled=!count(this.m,'cpu')
   program.title='Add a control unit to program this machine'
@@ -229,12 +239,12 @@ export class Workshop{
    const name=el('input','',c);name.placeholder='Blueprint name';name.maxLength=36
    el('button','Save blueprint',c,()=>{
     if(g.plans.length>=50)return this.draw('Limit of 50 blueprints.')
-    g.plans.push({type:this.m.type,mode:this.m.mode,tiles:structuredClone(this.m.tiles),name:name.value.trim()||'Design '+(g.plans.length+1)});this.last=null;this.commit();this.render('Blueprint saved.')
+    g.plans.push({type:this.m.type,mode:this.m.mode,weed:this.m.weed??null,tiles:structuredClone(this.m.tiles),name:name.value.trim()||'Design '+(g.plans.length+1)});this.last=null;this.commit();this.render('Blueprint saved.')
    })
    g.plans.forEach((m,i)=>{
     let price
     try{price='✦ '+fmt(refit(s,this.index,m))}catch(e){price=e.message}
-    const b=row(m.type,m.name,frames[m.type][0]+' · '+m.tiles.length+' parts',price,()=>this.edit(d=>{d.tiles=structuredClone(m.tiles);d.mode=m.mode},true))
+    const b=row(m.type,m.name,frames[m.type][0]+' · '+m.tiles.length+' parts',price,()=>this.edit(d=>{d.tiles=structuredClone(m.tiles);d.mode=m.mode;d.weed=m.weed??null},true))
     b.disabled=!price.startsWith('✦')
     el('button','Delete '+m.name,c,()=>{if(confirm('Delete this blueprint?')){g.plans.splice(i,1);this.last=null;this.commit();this.render()}})
    })
@@ -248,7 +258,7 @@ export class Workshop{
    }
   }else{
    if(this.tab==='Tools')note('First expansion in each direction brings reeds ('+tiers[1].value+' coins each). Fit a sickle bar. The second brings brambles ('+tiers[2].value+' coins each). Try a flail or combine frost and a chainsaw.')
-   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. Robots sell full bins at the hut. Add a control unit for custom routes. Place sprinklers from the field toolbar.')
+   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. Robots sell full bins at the hut. Fit GPS from Support to target one weed type. Add a control unit for custom routes. Place sprinklers from the field toolbar.')
    else note('Mount parts on arms or free edges. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0

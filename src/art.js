@@ -1,5 +1,5 @@
-import {isArm} from './parts.js?v=0.14.0'
-import {geometry,center} from './geometry.js?v=0.14.0'
+import {isArm} from './parts.js?v=0.15.0'
+import {geometry,center} from './geometry.js?v=0.15.0'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -44,7 +44,12 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
  const color=({tank:red,fire:red,oil:gold,frost:cyan,laser:'#fa7371',battery:'#95d15b',coil:cyan,solar:'#618fc5',reactor:'#bca5ed',cpu:'#74d7ba',pipe:gold,split:gold,gen:gold,engine:gold,cap:'#b3a5fa',launcher:red})[id]||metal
  const body=(col)=>{box(1,2,14,13,ink);box(2,1,12,13,ink);box(3,2,10,11,col);box(4,3,7,1,light);box(4,12,8,1,'#21342f77')}
  const rotor=()=>{c.save();c.rotate(time*6);for(let i=0;i<4;i++){box(6,0,4,8,ink);box(7,1,2,6,light);box(9,1,2,3,metal);c.rotate(Math.PI/2)}c.restore();box(6,6,4,4,ink);box(7,7,2,2,gold)}
- if(id==='drone'){
+ if(id==='gps'){
+  body('#397483');box(4,4,8,7,ink);box(5,5,6,5,'#225043')
+  box(7,4,2,2,cyan);box(6,6,4,2,cyan);box(5,8,6,1,cyan)
+  box(7,8,2,1,ink);box(11,0,2,4,ink);box(11,0,2,2,gold)
+  box(5,11,3,1,gold);box(9,11,2,1,light)
+ }else if(id==='drone'){
   for(let i=0;i<4;i++){
    box(2,2,5,4,ink);box(3,3,4,2,metal)
    c.save();c.translate(-5.5,-5.5);c.rotate(time*32*(i%2?1:-1))

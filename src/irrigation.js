@@ -1,5 +1,5 @@
-import {COLS,TOTAL_CELLS} from './config.js?v=0.14.0'
-import {bounds,growable} from './lawn.js?v=0.14.0'
+import {COLS,TOTAL_CELLS} from './config.js?v=0.15.0'
+import {bounds,growable} from './lawn.js?v=0.15.0'
 
 export const equipment={
  mist:{name:'Sprinkler',price:320,radius:6,rate:2,color:'#76e5ff'},

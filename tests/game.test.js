@@ -456,3 +456,36 @@ test('arm pixels draw before tool heads on the field and in the workshop',()=>{
   assert.ok(arm>=0&&rake>arm)
  }
 })
+
+test('GPS waits, sells partial loads, then mows only the unlocked weed with deck and tools',()=>{
+ const s=rich(),hits=[]
+ cutCells(s,[4551]);collect(s,4551,60)
+ s.garage.tech.push('ballistics')
+ refit(s,0,{...rig(tile('gps',1,0),tile('blade',-1,0),tile('launcher',0,-1)),weed:'Reeds'},true)
+ const a=new Simulation(s,ids=>hits.push(...ids))
+ advance(a,100)
+ assert.equal(a.player.job,'Waiting for reeds')
+ assert.equal(s.sold,1);assert.equal(hits.length,0)
+ expand(s,0);a.resize()
+ advance(a,1200)
+ assert.ok(hits.length>0&&hits.every(i=>terrain(i).name==='Reeds'))
+ assert.ok(s.sold>1)
+})
+test('GPS targets are independent of CPU programs, persist and require an installed receiver',()=>{
+ const s=rich()
+ expand(s,1);expand(s,1)
+ s.garage.fleet.push(machine('robot'))
+ for(const [index,weed] of ['Lawn','Brambles'].entries()){
+  const m={...s.garage.fleet[index],weed,mode:'Perimeter',tiles:[tile('gps',1,0),tile('cpu',-1,0)]}
+  refit(s,index,m,true)
+ }
+ const n=parseSave(exportSave(s)),a=sim(n)
+ for(const actor of a.actors){
+  const i=a.target(actor,new Set())
+  assert.ok(i>=0);assert.equal(terrain(i).name,actor.b.m.weed)
+ }
+ const m=n.garage.fleet[1]
+ assert.ok(!valid({...m,weed:'invalid'}))
+ refit(n,1,{...m,tiles:[]},true);a.fit()
+ assert.equal(terrain(a.target(a.helpers[0],new Set())).name,'Lawn')
+})

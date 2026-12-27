@@ -9,7 +9,6 @@ group('Frames',[
  ['brace','Reinforced arm',650,2,0,'Supports 5 extra weight on adjacent heavy tools.'],
  ['joint','Rotating joint',3600,3,2,'Spins the parts mounted beyond it.'],
  ['slide','Telescopic arm',2400,2,1,'Extends its branch along the arrow, then retracts.'],
- ['extension','Chassis extension',2200,3,0,'Opens another outer ring on this grid, up to 2 rings.'],
  ['pipe','Fuel pipe',150,1,0,'Join orange fuel parts side to side.'],
  ['split','Splitter',350,1,0,'Four-way fuel junction and power conductor.'],
  ['wire','Power cable',100,0,0,'Low-weight electrical bridge between modules.']
@@ -67,20 +66,28 @@ export const garage=()=>({fleet:[machine('starter')],stock:{},plans:[],tech:[],s
 export const key=p=>p.x+','+p.y
 export const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1
 export const count=(m,id)=>m.tiles.filter(t=>t.id===id).length
-export const size=m=>frames[m.type][1]+2*Math.min(2,count(m,'extension'))
 export const core={x:0,y:0,id:'core',r:0}
+// Look up only the four neighboring cells. Preserve original mount order
+// when two paths could connect the same part to different moving arms.
+function neighbors(tiles){
+ const cells=new Map(tiles.map((t,i)=>[key(t),i]))
+ return ({x,y})=>[cells.get((x+1)+','+y),cells.get((x-1)+','+y),
+  cells.get(x+','+(y+1)),cells.get(x+','+(y-1))]
+  .filter(i=>i!==undefined).sort((a,b)=>a-b).map(i=>tiles[i])
+}
 export function graph(m){
- const tree=[{...core,parent:-1}],left=new Set(m.tiles)
- for(let i=0;i<tree.length;i++)for(const p of left)if(near(tree[i],p)){tree.push({...p,parent:i});left.delete(p)}
+ const tree=[{...core,parent:-1}],left=new Set(m.tiles),adjacent=neighbors(m.tiles)
+ for(let i=0;i<tree.length;i++)for(const p of adjacent(tree[i])){
+  if(left.delete(p))tree.push({...p,parent:i})
+ }
  return {tree,left}
 }
 export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow','Collect']
 export function valid(m){
- if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles)||m.tiles.length>360)return false
+ if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles))return false
  if(m.tiles.some(p=>!p||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
- const limit=(size(m)-1)/2
- return !m.tiles.some(p=>Math.max(Math.abs(p.x),Math.abs(p.y))>limit||p.id==='bay'&&['robot','advanced','drone'].includes(m.type)||p.id==='extension'&&Math.max(Math.abs(p.x),Math.abs(p.y))>limit-1)&&
- count(m,'extension')<=2&&new Set([core,...m.tiles].map(key)).size===m.tiles.length+1&&!graph(m).left.size
+ return !m.tiles.some(p=>p.id==='bay'&&['robot','advanced','drone'].includes(m.type))&&
+ new Set([core,...m.tiles].map(key)).size===m.tiles.length+1&&!graph(m).left.size
 }
 export function validateGarage(g){
  const nat=n=>Number.isSafeInteger(n)&&n>=0
@@ -103,7 +110,7 @@ export function sellSpare(s,id){
 // One transaction returns removed parts to inventory before pricing missing ones.
 export function refit(s,index,m,apply=false){
  const g=s.garage,old=g.fleet[index],stock={...g.stock}
- if(!valid(m))throw Error('Keep every tile connected by an edge to the center. Check grid bounds and extensions.')
+ if(!valid(m))throw Error('Use one part per tile and connect each part by an edge to the center.')
  if(!old||old.type!==m.type)throw Error('Select a matching chassis.')
  const add=p=>stock[p.id]=(stock[p.id]||0)+1
  old.tiles.forEach(add)
@@ -130,9 +137,10 @@ export function powerFraction(supply,demand){
 export function build(m,tech=[]){
  const {tree}=graph(m),frame=frames[m.type],nets=[]
  const tiles=tree.slice(1),fuel=new Set(tiles.filter(t=>['tank','pipe','split','fire'].includes(t.id)))
+ const around=neighbors(tiles)
  while(fuel.size){
    const group=[fuel.values().next().value];fuel.delete(group[0])
-   for(const a of group)for(const b of fuel)if(near(a,b)){group.push(b);fuel.delete(b)}
+   for(const a of group)for(const b of around(a))if(fuel.delete(b))group.push(b)
    const tanks=group.filter(t=>t.id==='tank').length,jets=group.filter(t=>t.id==='fire').length
    const net={tanks,jets,ratio:jets?Math.min(2,Math.pow(tanks/jets,.75)):0,fuel:tanks*4,max:tanks*4}
    nets.push(net);for(const t of group)t.net=net
@@ -141,13 +149,13 @@ export function build(m,tech=[]){
  for(const t of tiles){
    const d=parts[t.id];mass+=d.mass;supply+=Math.max(0,-d.power);demand+=Math.max(0,d.power)
    if(t.id==='planter'){
-     const adjacent=tiles.filter(v=>near(v,t))
+     const adjacent=around(t)
      t.rate=(2+3*adjacent.filter(v=>v.id==='seed').length)*(adjacent.some(v=>v.id==='water')?2:1)
    }
-   t.cooled=tiles.some(v=>v.id==='cool'&&near(v,t));t.timer=0
+   t.cooled=around(t).some(v=>v.id==='cool');t.timer=0
 
  }
- const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&tiles.some(v=>near(v,t)&&parts[v.id].mass>=4)).length
+ const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&around(t).some(v=>parts[v.id].mass>=4)).length
  const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
  const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')

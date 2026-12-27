@@ -1,9 +1,9 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.11.6';
-import { garage,validateGarage } from './parts.js?v=0.11.6';
-import { densePatch, goldenClover } from './field.js?v=0.11.6';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.12.0';
+import { garage,validateGarage } from './parts.js?v=0.12.0';
+import { densePatch, goldenClover } from './field.js?v=0.12.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.11.6'
+import {starter,bounds,growable} from './lawn.js?v=0.12.0'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())
@@ -40,7 +40,19 @@ export function hydrateState(raw) {
   state.coins = integer(raw.coins);
 
   if(raw.schema>=4){
-    state.garage=validateGarage(raw.garage);
+    // Retired extensions are refunded once. Free arms preserve connected branches.
+    const g=structuredClone(raw.garage)
+    let retired=g.stock?.extension??0
+    if(!Number.isSafeInteger(retired)||retired<0)throw Error('Invalid inventory')
+    if(g.stock)delete g.stock.extension
+    for(const m of [...g.fleet,...g.plans])for(const t of m.tiles){
+      if(t.id==='extension'){
+        if(g.fleet.includes(m))retired++
+        t.id='arm'
+      }
+    }
+    state.garage=validateGarage(g)
+    state.coins+=retired*2200
   }else refundLegacy(raw,state);
   if(raw.schema===1){migrateLegacy(raw,state);}
   else{

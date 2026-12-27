@@ -1,4 +1,4 @@
-import {geometry,center} from './geometry.js?v=0.11.6'
+import {geometry,center} from './geometry.js?v=0.12.0'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -48,10 +48,10 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   else for(const i of [0,12]){box(i,2,4,13,ink);for(let j=3;j<15;j+=3)box(i,j,4,1,'#536562')}
   body(({starter:gold,industrial:'#ee8854',tractor:'#db6950',advanced:'#88ccc3',robot:'#9fcabb',drone:cyan})[id])
   box(4,5,8,6,ink);for(let j=6;j<11;j+=2)box(5,j,6,1,metal);box(6,1,4,2,light)
- }else if(['arm','brace','slide','wire','pipe','split','extension'].includes(id)){
+ }else if(['arm','brace','slide','wire','pipe','split'].includes(id)){
   for(let i=0;i<2;i++){box(5,0,6,16,ink);box(6,0,4,16,color);box(6,0,1,16,light);c.rotate(Math.PI/2)}
   box(4,4,8,8,ink);box(5,5,6,6,color);box(7,7,2,2,ink)
-  if(id==='brace'||id==='extension')for(const j of [1,12])box(1,j,14,3,metal)
+  if(id==='brace')for(const j of [1,12])box(1,j,14,3,metal)
   if(id==='slide'){box(7,0,2,5,gold);box(5,2,6,2,gold)}
  }else if(bars.has(id)){
   head(c,id,16,id==='flail'||id==='chute'?11:6,time)

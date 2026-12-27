@@ -1,7 +1,7 @@
-import {tiers} from './config.js?v=0.11.6'
-import {resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,size,modes,count,key,graph,research} from './parts.js?v=0.11.6'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.11.6'
-import {prestigeStars,newState} from './state.js?v=0.11.6'
+import {tiers} from './config.js?v=0.12.0'
+import {resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.12.0'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.12.0'
+import {prestigeStars,newState} from './state.js?v=0.12.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -30,7 +30,13 @@ export class Workshop{
  constructor(get,commit,replace){
   Object.assign(this,{get,commit,replace,grid:$('grid'),tab:'Harvest',index:0,id:'rake',r:0})
   const grid=this.grid
-  $('fit-view').onchange=()=>{this.ghost=null;this.draw()}
+  $('fit-view').onclick=()=>{this.resetView();this.draw()}
+  $('zoom-in').onclick=()=>this.zoom(.8)
+  $('zoom-out').onclick=()=>this.zoom(1.25)
+  grid.onwheel=e=>{
+   e.preventDefault()
+   if(!this.pan&&!this.drag)this.zoom(e.deltaY>0?1.2:1/1.2,e)
+  }
   $('fleet').onchange=e=>{this.index=+e.target.value;this.open()}
   $('program').onchange=e=>this.edit(m=>m.mode=e.target.value)
   $('rotate').onclick=()=>this.rotate()
@@ -40,19 +46,32 @@ export class Workshop{
   $('undo').onclick=()=>this.undo()
   window.addEventListener('keydown',e=>{if($('upgrade-menu').open&&e.key.toLowerCase()==='r'&&!e.target.matches('input,select')&&!e.ctrlKey&&!e.metaKey)this.rotate()})
   grid.onpointermove=e=>{
+   if(this.pan){
+    const dx=e.clientX-this.pan.x,dy=e.clientY-this.pan.y
+    if(!this.pan.moved&&Math.hypot(dx,dy)<6)return
+    this.pan.moved=true;this.autoFit=false;this.ghost=null
+    grid.classList.add('panning')
+    const scale=this.span/grid.getBoundingClientRect().width
+    this.cx=this.pan.cx-dx*scale;this.cy=this.pan.cy-dy*scale
+    this.draw();return
+   }
    if(!this.drag&&e.pointerType!=='mouse')return
    if(!this.id&&!this.drag)return
    const p=this.pos(e);if(this.ghost&&key(p)===key(this.ghost))return;this.ghost=p;this.draw($('notice').textContent)
   }
   grid.onpointerleave=()=>{this.ghost=null;this.draw($('notice').textContent)}
-  grid.onpointercancel=()=>{this.drag=null;this.ghost=null;this.draw()}
+  grid.onpointercancel=()=>{this.pan=null;grid.classList.remove('panning');this.drag=null;this.ghost=null;this.draw()}
   grid.oncontextmenu=e=>{e.preventDefault();this.erase(this.pos(e))}
   grid.onpointerdown=e=>{
-   if(e.button!==0)return
+   if(e.button!==0||!e.isPrimary)return
    const p=this.pos(e);this.drag=this.at(p);grid.setPointerCapture(e.pointerId)
+   if(!this.drag)this.pan={x:e.clientX,y:e.clientY,cx:this.cx,cy:this.cy}
   }
   grid.onpointerup=e=>{
-   if(e.button!==0)return
+   if(e.button!==0||!e.isPrimary)return
+   const moved=this.pan?.moved
+   this.pan=null;grid.classList.remove('panning')
+   if(moved)return
    const p=this.pos(e),t=this.drag;this.drag=null;this.ghost=null
    if(t&&key(p)!==key(t))this.edit(m=>Object.assign(m.tiles.find(a=>key(a)===key(t)),p))
    else this.place(p)
@@ -62,13 +81,28 @@ export class Workshop{
  }
  get g(){return this.get().garage}
  get m(){return this.g.fleet[this.index]}
+ resetView(){
+  this.autoFit=true;this.cx=0;this.cy=0;this.span=7
+  this.pan=null;this.drag=null;this.ghost=null
+ }
+ zoom(factor,e){
+  const next=Math.max(3,Math.min(this.span*factor,Math.max(50,this.fitSpan*2)))
+  if(e){
+   const r=this.grid.getBoundingClientRect()
+   this.cx+=((e.clientX-r.left)/r.width-.5)*(this.span-next)
+   this.cy+=((e.clientY-r.top)/r.height-.5)*(this.span-next)
+  }
+  this.span=next;this.autoFit=false;this.ghost=null;this.draw()
+ }
  pos(e){
-  const r=this.grid.getBoundingClientRect(),span=this.span||size(this.m)
-  return {x:Math.floor(((e.clientX-r.left)/r.width-.5)*span+.5),y:Math.floor(((e.clientY-r.top)/r.height-.5)*span+.5)}
+  const r=this.grid.getBoundingClientRect()
+  return {x:Math.floor(this.cx+((e.clientX-r.left)/r.width-.5)*this.span+.5),
+          y:Math.floor(this.cy+((e.clientY-r.top)/r.height-.5)*this.span+.5)}
  }
  at(p){return this.m.tiles.find(t=>key(t)===key(p))}
  open(){
   if(!this.m)this.index=0
+  this.resetView()
   this.last=null;this.selected=null;this.spare=null;this.ghost=null;this.render()
  }
  undo(){
@@ -103,11 +137,7 @@ export class Workshop{
   if(!part)return
   this.edit(m=>{
    m.tiles=m.tiles.filter(t=>key(t)!==key(p))
-   do{
-    m.tiles=graph(m).tree.slice(1).map(({x,y,r,id})=>({x,y,r,id}))
-    const limit=(size(m)-1)/2
-    m.tiles=m.tiles.filter(t=>Math.max(Math.abs(t.x),Math.abs(t.y))<=limit-(t.id==='extension'?1:0))
-   }while(graph(m).left.size||m.tiles.some(t=>Math.max(Math.abs(t.x),Math.abs(t.y))>(size(m)-1)/2-(t.id==='extension'?1:0)))
+   m.tiles=graph(m).tree.slice(1).map(({x,y,r,id})=>({x,y,r,id}))
   },false,selling?part.id:null)
  }
  place(p){
@@ -151,7 +181,7 @@ export class Workshop{
    for(const [id,[name,n,weight,speed,cost,tech]] of Object.entries(frames)){
     if(!cost)continue
     const locked=tech&&!g.tech.includes(tech),main=['industrial','tractor'].includes(id)
-    const b=row(id,name,n+' × '+n+' · '+weight+' load · '+speed+' speed',locked?'Research':'✦ '+fmt(cost),()=>{
+    const b=row(id,name,'Unlimited grid · '+weight+' load · '+speed+' speed',locked?'Research':'✦ '+fmt(cost),()=>{
      if(s.coins<cost)return this.draw('Not enough coins.')
      if(main){
       if(!confirm('Replace your main chassis? Mounted parts return to inventory and drones are recalled.'))return
@@ -205,18 +235,24 @@ export class Workshop{
   sell.disabled=!sale
   sell.textContent=sale?'Sell ✦ '+fmt(resale(sale)):'Sell'
   sell.title=sale?'Sell one '+parts[sale].name+' for 75% of its price':'Select a mounted part or a spare to sell'
-  const b=build(this.m,this.g.tech),n=size(this.m),ctx=this.grid.getContext('2d')
+  const b=build(this.m,this.g.tech),ctx=this.grid.getContext('2d')
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#192f26';ctx.fillRect(0,0,720,720)
   pose(b,{x:0,y:0,angle:-Math.PI/2},0)
   const unit=b.unit
-  this.span=n
-  if($('fit-view').checked)for(const t of b.tree){
-   this.span=Math.max(this.span,(modelExtent(b,t)+2)*2/unit)
+  this.fitSpan=7
+  for(const t of b.tree){
+   this.fitSpan=Math.max(this.fitSpan,2*Math.ceil(modelExtent(b,t)/unit+.5)+1)
   }
+  if(this.autoFit)this.span=this.fitSpan
   ctx.translate(360,360);ctx.scale(720/this.span/unit,720/this.span/unit)
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-   const x=(i-n/2)*unit,y=(j-n/2)*unit
-   ctx.fillStyle=(i+j)%2?'#203b30':'#233e32';ctx.fillRect(x+.25,y+.25,unit-.5,unit-.5)
+  ctx.translate(-this.cx*unit,-this.cy*unit)
+  // Paint only visible cells. At overview scales skip subpixel grid lines.
+  if(this.span<=120){
+   const half=this.span/2+.5
+   for(let i=Math.ceil(this.cx-half);i<=this.cx+half;i++)for(let j=Math.ceil(this.cy-half);j<=this.cy+half;j++){
+    ctx.fillStyle=(i+j)%2?'#203b30':'#233e32'
+    ctx.fillRect((i-.5)*unit+.25,(j-.5)*unit+.25,unit-.5,unit-.5)
+   }
   }
   machineArt(ctx,b,0,true)
   if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
@@ -238,9 +274,9 @@ export class Workshop{
    if(over)el('b',over,stat)
    el('span',detail,stat)
   }
-  tag(n+' × '+n);tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
+  tag(b.tiles.length+' parts');tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
   if(b.planting)tag('Growth +'+b.planting+'/s')
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
-  $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Front faces up. Side connections carry power. Use pipes or direct contact for fuel.')
+  $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Drag empty space to pan. Scroll to zoom. Fit all recenters.')
  }
 }

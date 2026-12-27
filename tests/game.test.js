@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {collect,unload,newState,hydrateState,cutCells,prestigeStars} from '../src/state.js'
 import {bounds,edgeOffers,expand} from '../src/lawn.js'
 import {DEPOT,atDepot,terrain,TOTAL_CELLS} from '../src/config.js'
-import {binSize,garage,machine,valid,build,pose,refit,parts,size} from '../src/parts.js'
+import {binSize,garage,machine,valid,build,pose,refit,parts} from '../src/parts.js'
 import {Simulation} from '../src/simulation.js'
 import {prestige,performanceStats} from '../src/workshop.js'
 import {cameraFor,pointerToWorld} from '../src/viewport.js'
@@ -31,9 +31,9 @@ test('edge expansion requires presence and money and persists',()=>{
  assert.equal(bounds(s.land).total,2226);assert.equal(s.cut[15*150+50],0)
  assert.deepEqual(hydrateState(s),s)
 })
-test('validate geometry, duplicates, extensions and mount points',()=>{
+test('validate geometry, duplicates, connections and mount points',()=>{
  for(const m of [rig(tile('arm',0,0)),rig(tile('blade',2,0)),rig(tile('arm',1,1)),rig(tile('arm',1,0),tile('blade',1,0)),rig(tile('missing',1,0))])assert.ok(!valid(m))
- const m=rig(tile('extension',1,0),tile('arm',2,0),tile('arm',3,0),tile('blade',4,0));assert.equal(size(m),9);assert.ok(valid(m))
+ const m=rig(tile('arm',1,0),tile('arm',2,0),tile('arm',3,0),tile('blade',4,0));assert.ok(valid(m))
 })
 test('refits atomically purchase, move and return parts',()=>{
  const s=newState(),m=rig(tile('blade',1,0));assert.throws(()=>refit(s,0,m,true));assert.deepEqual(s.garage,garage())
@@ -349,4 +349,39 @@ test('dropped crops have distinct sprites in flight and on the ground',()=>{
   assert.deepEqual(pile(i,12),sprite)
   assert.notDeepEqual(pile(4551,0),sprite)
  }
+})
+test('unlimited connected builds survive edits, blueprints and saves beyond 360 parts',()=>{
+ const s=rich()
+ const chain=Array.from({length:400},(_,i)=>tile('arm',-i-1,0))
+ const m=rig(...chain,tile('blade',-401,0))
+ for(const type of ['starter','industrial','tractor','drone','robot','advanced'])assert.ok(valid({...m,type}))
+ refit(s,0,m,true)
+ s.garage.plans.push({...structuredClone(m),name:'Long build'})
+ const next=parseSave(exportSave(s))
+ assert.deepEqual(next.garage,s.garage)
+ const shop=testShop(next)
+ shop.erase({x:-400,y:0})
+ assert.equal(shop.m.tiles.length,399)
+ assert.equal(shop.g.stock.blade,1)
+ assert.equal(build(shop.m).tree.length,400)
+})
+test('retired grid extensions refund once and preserve links in plans and builds',()=>{
+ const s=rich(),m=rig(tile('extension',1,0),tile('rake',2,0))
+ s.garage.fleet[0]=m;s.garage.stock.extension=2
+ s.garage.plans.push({...structuredClone(m),name:'Saved'})
+ const n=hydrateState(s)
+ assert.equal(n.coins,s.coins+6600)
+ assert.equal(n.garage.fleet[0].tiles[0].id,'arm')
+ assert.equal(n.garage.plans[0].tiles[0].id,'arm')
+ assert.deepEqual(hydrateState(n),n)
+})
+test('workshop zoom keeps the tile under the cursor in place after panning',()=>{
+ const shop=testShop(rich())
+ shop.grid={getBoundingClientRect:()=>({width:700,height:700,left:0,top:0})}
+ shop.resetView();shop.fitSpan=7;shop.cx=-100;shop.cy=450
+ const e={clientX:550,clientY:250}
+ shop.zoom(.8,e)
+ assert.deepEqual(shop.pos(e),{x:-98,y:449})
+ shop.resetView()
+ assert.deepEqual(shop.pos(e),{x:2,y:-1})
 })

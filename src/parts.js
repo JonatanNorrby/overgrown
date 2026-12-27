@@ -1,3 +1,4 @@
+import {newAirFleet,validateAir} from './couriers.js?v=0.13.0'
 // Cost, mass, power demand and behavior are shared by the shop and field.
 export const parts={}
 function group(category,rows){
@@ -18,14 +19,15 @@ group('Harvest',[
  ['water','Irrigator',850,2,1,'Double each adjacent planter’s output. One irrigator can serve several planters.'],
  ['seed','Seed hopper',1250,3,0,'Add 3 patches per second to every adjacent planter, before irrigation.'],
  ['rake','Grass rake',220,1,0,'Straight 5 × 1 comb. Mount two tiles behind the mower on an arm to catch fallen grass.'],
- ['bin','Grass hopper',450,3,0,'Add 40 spaces to the shared bin, even on a helper.'],
+ ['bin','Grass hopper',450,3,0,'Add 40 spaces to this machine’s bin.'],
  ['vac','Vacuum',1650,3,2,'Suction gathers an 11 × 11 area. Works anywhere on the frame.'],
  ['press','Baler',2100,4,0,'Doubles the extra space of each adjacent hopper. One baler per hopper is enough.'],
  ['chute','Catcher chute',900,2,0,'Bag fresh cuts in a 3 × 2 strip before they land. Mount beside a blade.']
 ])
-export function binSize(g){
- let size=({starter:60,industrial:120,tractor:220})[g.fleet[0].type]
- for(const m of g.fleet)for(const t of m.tiles)if(t.id==='bin')
+export function binSize(g,index=0){
+ const m=g.fleet[index]
+ let size=({starter:60,industrial:120,tractor:220,robot:40,advanced:80})[m.type]
+ for(const t of m.tiles)if(t.id==='bin')
   size+=m.tiles.some(v=>v.id==='press'&&near(t,v))?80:40
  return size
 }
@@ -52,17 +54,16 @@ group('Support',[
  ['solar','Solar panel',2700,1,-2,'Lightweight source of 2 power.'],
  ['engine','Engine',2900,5,0,'Increase weight capacity by 16 and improve speed.'],
  ['cpu','Control unit',4800,2,1,'Aim directional tools at grass and fire automatically. Enables robot programs.'],
- ['bay','Drone bay',9200,7,3,'Deploy one custom drone per bay on your mower.'],
  ['reactor','Fusion cell',12000,4,-10,'Compact 10-power generator.','fusion']
 ])
 export const frames={
  starter:['Starter mower',7,24,175,0],industrial:['Industrial mower',11,47,155,15500],
  tractor:['Heavy tractor',15,85,130,36000,'heavy'],robot:['Helper robot',5,14,115,4800],
- advanced:['Advanced robot',7,26,145,14500,'advanced'],drone:['Drone',3,9,205,0]
+ advanced:['Advanced robot',7,26,145,14500,'advanced']
 }
 export const research={heavy:['Heavy tractor',2],advanced:['Advanced robot',1],ballistics:['Blade launcher',1],fusion:['Fusion cell',3],drive:['Permanent +10% drive speed',2]}
-export const machine=type=>({type,mode:'Nearest',tiles:[]})
-export const garage=()=>({fleet:[machine('starter')],stock:{},plans:[],tech:[],stars:0,runs:0})
+export const machine=type=>({type,mode:'Nearest',tiles:[],...(['robot','advanced'].includes(type)?{load:[]}:{})})
+export const garage=()=>({air:newAirFleet(),fleet:[machine('starter')],stock:{},plans:[],tech:[],stars:0,runs:0})
 export const key=p=>p.x+','+p.y
 const arms=new Set(['arm','brace','joint','slide'])
 export const isArm=id=>arms.has(id)
@@ -106,16 +107,16 @@ export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow','Col
 export function valid(m){
  if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles))return false
  if(m.tiles.some(p=>!p||(!p.x&&!p.y)||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
- return !m.tiles.some(p=>p.id==='bay'&&['robot','advanced','drone'].includes(m.type))&&
- new Set(m.tiles.map(slot)).size===m.tiles.length&&!graph(m).left.size
+ return new Set(m.tiles.map(slot)).size===m.tiles.length&&!graph(m).left.size
 }
 export function validateGarage(g){
  const nat=n=>Number.isSafeInteger(n)&&n>=0
  if(!g||!nat(g.stars)||!nat(g.runs)||!Array.isArray(g.tech)||g.tech.some(t=>!Object.hasOwn(research,t))||
  !g.stock||Object.entries(g.stock).some(([id,n])=>!Object.hasOwn(parts,id)||!nat(n))||
  !Array.isArray(g.fleet)||!g.fleet.length||g.fleet.length>32||g.fleet.some((m,i)=>!valid(m)||(['starter','industrial','tractor'].includes(m.type)!==(i===0)))||
- g.fleet.filter(m=>m.type==='drone').length!==count(g.fleet[0],'bay')||
+ g.fleet.slice(1).some(m=>!Array.isArray(m.load)||m.load.some(v=>!Array.isArray(v)||v.length!==2||![0,1,2].includes(v[0])||!nat(v[1])||!v[1]))||
  !Array.isArray(g.plans)||g.plans.length>50||g.plans.some(m=>!valid(m)||typeof m.name!=='string'))throw Error('Invalid machine or blueprint')
+ validateAir(g.air)
  return g
 }
 export const resale=id=>Math.floor(parts[id].cost*.75)
@@ -141,13 +142,10 @@ export function refit(s,index,m,apply=false){
    if(stock[p.id])stock[p.id]--
    else cost+=d.cost
  }
- const diff=count(m,'bay')-count(old,'bay')
- if(g.fleet.length+diff>32)throw Error('Fleet limit reached')
  if(apply){
    if(cost>s.coins)throw Error('Need '+(cost-s.coins).toLocaleString()+' more coins.')
    s.coins-=cost;g.stock=stock;g.fleet[index]=structuredClone(m)
-   for(let i=0;i<diff;i++)g.fleet.push(machine('drone'))
-   for(let i=0;i>diff;i--){const j=g.fleet.findLastIndex(d=>d.type==='drone');g.fleet.splice(j,1)[0].tiles.forEach(add)}
+   if(index)g.fleet[index].load=old.load
  }
  return cost
 }
@@ -165,7 +163,7 @@ export function build(m,tech=[]){
    const net={tanks,jets,ratio:jets?Math.min(2,Math.pow(tanks/jets,.75)):0,fuel:tanks*4,max:tanks*4}
    nets.push(net);for(const t of group)t.net=net
  }
- let mass=0,supply=m.type==='drone'?2:4,demand=0
+ let mass=0,supply=4,demand=0
  for(const t of tiles){
    const d=parts[t.id];mass+=d.mass;supply+=Math.max(0,-d.power);demand+=Math.max(0,d.power)
    if(t.id==='planter'){
@@ -180,7 +178,7 @@ export function build(m,tech=[]){
  const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
  const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
- return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:m.type==='drone'?15:['robot','advanced'].includes(m.type)?18:23}
+ return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:['robot','advanced'].includes(m.type)?18:23}
 }
 export function pose(b,a,time){
  const base=a.angle+Math.PI/2

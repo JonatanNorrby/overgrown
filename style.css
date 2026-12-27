@@ -170,6 +170,7 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 #harvest{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:245px;border:1px solid #cde7a666;border-radius:12px;padding:9px 10px 7px;background:#172e24f5;box-shadow:0 4px 14px #10241644;font-size:12px;color:#eff8df;pointer-events:none}
 
 .cargo{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#dispatch{font-size:.92em;color:#95e9df;text-align:center;margin:3px 0;font-variant-numeric:tabular-nums}
 #pending{color:#ffdc84}
 #bin-track{display:flex;height:7px;background:#435849;border-radius:5px;margin:6px 0;overflow:hidden}
 #bin-track i{width:0;background:currentColor;transition:width .12s}

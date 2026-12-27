@@ -1,13 +1,13 @@
-import {edgeOffers,expand} from './lawn.js?v=0.12.1'
-import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.12.1'
-import {Workshop} from './workshop.js?v=0.12.1'
-import { load, persist, exportSave, parseSave } from './save.js?v=0.12.1';
-import { newState } from './state.js?v=0.12.1';
-import { Renderer } from './render.js?v=0.12.1';
-import { Simulation } from './simulation.js?v=0.12.1';
-import { Input } from './input.js?v=0.12.1';
-import { UI } from './ui.js?v=0.12.1';
-import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.12.1';
+import {edgeOffers,expand} from './lawn.js?v=0.13.0'
+import {atDepot,DEPOT,tiers,terrain,COLS,WORLD} from './config.js?v=0.13.0'
+import {Workshop} from './workshop.js?v=0.13.0'
+import { load, persist, exportSave, parseSave } from './save.js?v=0.13.0';
+import { newState } from './state.js?v=0.13.0';
+import { Renderer } from './render.js?v=0.13.0';
+import { Simulation } from './simulation.js?v=0.13.0';
+import { Input } from './input.js?v=0.13.0';
+import { UI } from './ui.js?v=0.13.0';
+import { mountViewport, cameraFor, pointerToWorld } from './viewport.js?v=0.13.0';
 
 const $=id=>document.getElementById(id);
 const canvas=$('field'), settings=$('settings'), upgradeMenu=$('upgrade-menu');
@@ -62,11 +62,18 @@ function updateCargo(){
     const text=tiers[i].name+' '+amount
     if(label.textContent!==text)label.textContent=text
   })
+  const ships=state.garage.air.ships,dispatch=$('dispatch')
+  dispatch.hidden=!ships.length&&!sim.helpers.length
+  if(!dispatch.hidden){
+    const stored=sim.helpers.reduce((n,a)=>n+a.b.m.load.length,0)
+    const flying=ships.reduce((n,d)=>n+d.count,0)
+    dispatch.textContent=[sim.helpers.length?'Helpers '+stored:'',ships.length?'In flight '+flying+' · ✦ '+ships.reduce((n,d)=>n+d.value,0):''].filter(Boolean).join(' · ')
+  }
   const p=sim.player,angle=Math.atan2(DEPOT.y-p.y,DEPOT.x-p.x)
   const arrow='→↘↓↙←↖↑↗'[(Math.round(angle*4/Math.PI)+8)%8]
   const cell=Math.min(sim.box.b-1,Math.floor((p.y-WORLD.margin)/WORLD.cell))*COLS+Math.min(sim.box.r-1,Math.floor((p.x-WORLD.margin)/WORLD.cell))
   const zone=terrain(cell)
-  $('guide').textContent=home?'At hut · Loads sold here':full?arrow+' Bin full · Drive to hut':arrow+' Hut · '+state.looseCount+' loose · '+zone.name
+  $('guide').textContent=home?'At hut · Loads sold here':ships.some(d=>d.target===0)?'Courier en route':full&&ships.length?'Bin full · Awaiting pickup':full?arrow+' Bin full · Drive to hut':arrow+' Hut · '+state.looseCount+' loose · '+zone.name
   $('field-description').textContent='Drive to a fence to buy land · '+state.sold.toLocaleString()+' sold'
 }
 mountViewport($('game-stage'),$('game-panel'),canvas,()=>input.clear());

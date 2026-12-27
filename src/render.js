@@ -1,8 +1,8 @@
-import {landingTime,shot} from './geometry.js?v=0.12.1'
-import {bounds} from './lawn.js?v=0.12.1'
-import { machineArt,effect,sprite } from './art.js?v=0.12.1';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.12.1';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.12.1';
+import {landingTime,shot} from './geometry.js?v=0.13.0'
+import {bounds} from './lawn.js?v=0.13.0'
+import { machineArt,effect,sprite } from './art.js?v=0.13.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.13.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.13.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -297,7 +297,26 @@ export class Renderer {
     ctx.fillStyle=gold;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('SELL',0,-15)
     ctx.restore()
   }
+  courier(ctx,d,time){
+    const y=d.y-25+Math.sin(time*5+d.x*.02)*1.6
+    ellipse(ctx,d.x,d.y+3,12,5,'#132b2766')
+    if(d.count){
+      const x=d.x
+      for(const side of [-1,1])line(ctx,x+side*4,y+3,x+side*8,y+15,'#253538',2)
+      round(ctx,x-10,y+13,20,12,3,'#222f28')
+      round(ctx,x-8,y+15,16,8,1,'#cd813d')
+      for(let j=-1;j<=1;j++)line(ctx,x+j*5,y+16,x+j*5+2,y+10,'#b3ea62',3)
+      line(ctx,x-9,y+17,x+9,y+17,'#ffe196',2)
+    }
+    sprite(ctx,'drone',d.x,y,31,0,time)
+  }
   feedback(ctx,a,time){
+    if(a.b.m.load){
+      const fill=Math.min(1,a.b.m.load.length/a.limit)
+      round(ctx,a.x-15,a.y+18,30,6,3,'#172821')
+      ctx.fillStyle=fill===1?'#ffc65a':'#b8e889'
+      ctx.fillRect(a.x-13,a.y+20,26*fill,2)
+    }
     const b=a.b
     if(b.heat<1&&!b.hot)return
     const x=a.x-20,y=a.y-34
@@ -325,6 +344,7 @@ export class Renderer {
       for(const e of sim.effects)effect(ctx,e)
       for(const s of sim.shots)sprite(ctx,'blade',s.x,s.y,shot.width,Math.atan2(s.uy,s.ux),sim.time)
       for(const a of sim.actors){machineArt(ctx,a.b,sim.time);this.feedback(ctx,a,sim.time)}
+      for(const d of this.state.garage.air.ships)if(d.returning||d.count||d.target>=0)this.courier(ctx,d,sim.time)
     }
     for(const p of this.particles){
       p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*3);p.vy+=65*dt;p.angle+=p.spin*dt;
@@ -357,6 +377,7 @@ export class Renderer {
         const p=centerOf(i);ellipse(ctx,p.x*sx,p.y*sy,2,2,dropColor(i))
       }
     }
+    for(const d of this.state.garage.air.ships)if(d.returning||d.count||d.target>=0)ellipse(ctx,d.x*sx,d.y*sy,2.5,2.5,'#7cffff')
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');
 
     ellipse(ctx,sim.player.x*sx,sim.player.y*sy,3,3,'#fff7dd');

@@ -1,7 +1,8 @@
-import {tiers} from './config.js?v=0.12.1'
-import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.12.1'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.12.1'
-import {prestigeStars,newState} from './state.js?v=0.12.1'
+import {dronePrice,buyDrone,upgrades} from './couriers.js?v=0.13.0'
+import {tiers} from './config.js?v=0.13.0'
+import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.13.0'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.13.0'
+import {prestigeStars,newState} from './state.js?v=0.13.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -130,7 +131,6 @@ export class Workshop{
    const m=structuredClone(this.m);fn(m)
    const cost=refit(this.get(),this.index,m)
    if(ask&&!confirm('Fit this blueprint for '+fmt(cost)+' coins? Replaced parts return to storage.'))return
-   if(count(m,'bay')<count(this.m,'bay')&&!confirm('Recall the last drone(s) and store their parts?'))return
    const previous={g:structuredClone(this.g),coins:this.get().coins}
    refit(this.get(),this.index,m,true)
    const refund=sale?sellSpare(this.get(),sale):0
@@ -175,7 +175,7 @@ export class Workshop{
   program.value=this.m.mode;program.hidden=!this.index;program.disabled=!count(this.m,'cpu')
   program.title='Add a control unit to program this machine'
   $('undo').disabled=!this.last
-  for(const tab of ['Harvest','Tools','Frames','Support','Fleet','Plans','Prestige']){
+  for(const tab of ['Harvest','Tools','Frames','Support','Fleet','Drones','Plans','Prestige']){
    const b=el('button',tab,nav,()=>{this.tab=tab;this.spare=null;this.render();$('catalog').scrollTop=0})
    b.classList.toggle('active',this.tab===tab)
   }
@@ -190,15 +190,31 @@ export class Workshop{
    const info=el('div','',b);el('strong',title,info);el('small',desc,info)
    el('span',cost,b).className='price';return b
   }
-  if(this.tab==='Fleet'){
-   note('Buy chassis here. A drone bay launches its own editable drone. Select a machine above the grid to customize it.')
+  if(this.tab==='Drones'){
+   const air=g.air,n=air.ships.length
+   const buy=id=>{
+    if(!buyDrone(s,id))return
+    this.last=null;this.commit();this.render(id==='ship'?'Courier ready.':'Courier fleet upgraded.')
+   }
+   el('h3',n+' courier'+(n===1?'':'s')+' · '+air.ships.reduce((sum,d)=>sum+d.count,0)+' clippings in flight',c)
+   note('Couriers fly from the hut to your mower and helpers. They empty a bin at half capacity or after 5 seconds with cargo. You earn coins on delivery.')
+   row('drone','Courier drone','Carries a whole bin. Uses no mower space, weight or power.',n>=32?'Fleet full':'✦ '+fmt(dronePrice),()=>buy('ship')).disabled=n>=32||s.coins<dronePrice
+   el('h3','Fleet upgrades',c)
+   note('Applies to every courier you own and buy.')
+   for(const [id,u] of Object.entries(upgrades)){
+    const level=air[id],price=u.prices[level]
+    const stat=u.stat(level)+(price?' → '+u.stat(level+1):'')+' '+u.unit
+    row(u.icon,u.name+' · '+level+'/'+u.prices.length,stat,price?'✦ '+fmt(price):'Max',()=>buy(id)).disabled=!n||!price||s.coins<price
+   }
+  }else if(this.tab==='Fleet'){
+   note('Each helper fills its own bin. Buy couriers in Drones or drive near a helper to transfer its load if you have no drones.')
    for(const [id,[name,n,weight,speed,cost,tech]] of Object.entries(frames)){
     if(!cost)continue
     const locked=tech&&!g.tech.includes(tech),main=['industrial','tractor'].includes(id)
     const b=row(id,name,'Unlimited grid · '+weight+' load · '+speed+' speed',locked?'Research':'✦ '+fmt(cost),()=>{
      if(s.coins<cost)return this.draw('Not enough coins.')
      if(main){
-      if(!confirm('Replace your main chassis? Mounted parts return to inventory and drones are recalled.'))return
+      if(!confirm('Replace your main chassis? Mounted parts return to inventory.'))return
       refit(s,0,machine(g.fleet[0].type),true);g.fleet[0]=machine(id);this.index=0
      }else{
       if(g.fleet.length>=32)return this.draw('Fleet full.')
@@ -213,7 +229,7 @@ export class Workshop{
    const name=el('input','',c);name.placeholder='Blueprint name';name.maxLength=36
    el('button','Save blueprint',c,()=>{
     if(g.plans.length>=50)return this.draw('Limit of 50 blueprints.')
-    g.plans.push({...structuredClone(this.m),name:name.value.trim()||'Design '+(g.plans.length+1)});this.last=null;this.commit();this.render('Blueprint saved.')
+    g.plans.push({type:this.m.type,mode:this.m.mode,tiles:structuredClone(this.m.tiles),name:name.value.trim()||'Design '+(g.plans.length+1)});this.last=null;this.commit();this.render('Blueprint saved.')
    })
    g.plans.forEach((m,i)=>{
     let price
@@ -232,7 +248,7 @@ export class Workshop{
    }
   }else{
    if(this.tab==='Tools')note('First expansion in each direction brings reeds ('+tiers[1].value+' coins each). Fit a sickle bar. The second brings brambles ('+tiers[2].value+' coins each). Try a flail or combine frost and a chainsaw.')
-   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
+   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. Each mower has a bin. Sell at the hut or hire a courier in Drones. A control unit enables Collect mode on helpers.')
    else note('Mount parts on arms or free edges. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
@@ -289,7 +305,7 @@ export class Workshop{
    if(over)el('b',over,stat)
    el('span',detail,stat)
   }
-  tag(b.tiles.length+' parts');tag('Battery '+b.battery);tag('Bin '+binSize(this.g))
+  tag(b.tiles.length+' parts');tag('Battery '+b.battery);tag('Bin '+(this.index?this.m.load.length:this.get().cargo.length)+'/'+binSize(this.g,this.index))
   if(b.planting)tag('Growth +'+b.planting+'/s')
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Drag empty space to pan. Scroll to zoom. Fit all recenters.')

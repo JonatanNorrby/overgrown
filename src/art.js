@@ -1,5 +1,5 @@
-import {isArm} from './parts.js?v=0.12.1'
-import {geometry,center} from './geometry.js?v=0.12.1'
+import {isArm} from './parts.js?v=0.13.0'
+import {geometry,center} from './geometry.js?v=0.13.0'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -41,13 +41,21 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/16,size/16)
  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x-8,y-8,w,h)}
  const ink='#182925',metal='#8fa9a4',light='#ddeddb',gold='#ecb14e',red='#e47242',cyan='#75dfdc'
- const color=({tank:red,fire:red,oil:gold,frost:cyan,laser:'#fa7371',battery:'#95d15b',coil:cyan,solar:'#618fc5',reactor:'#bca5ed',cpu:'#74d7ba',pipe:gold,split:gold,gen:gold,engine:gold,cap:'#b3a5fa',bay:cyan,launcher:red})[id]||metal
+ const color=({tank:red,fire:red,oil:gold,frost:cyan,laser:'#fa7371',battery:'#95d15b',coil:cyan,solar:'#618fc5',reactor:'#bca5ed',cpu:'#74d7ba',pipe:gold,split:gold,gen:gold,engine:gold,cap:'#b3a5fa',launcher:red})[id]||metal
  const body=(col)=>{box(1,2,14,13,ink);box(2,1,12,13,ink);box(3,2,10,11,col);box(4,3,7,1,light);box(4,12,8,1,'#21342f77')}
  const rotor=()=>{c.save();c.rotate(time*6);for(let i=0;i<4;i++){box(6,0,4,8,ink);box(7,1,2,6,light);box(9,1,2,3,metal);c.rotate(Math.PI/2)}c.restore();box(6,6,4,4,ink);box(7,7,2,2,gold)}
- if(['starter','industrial','tractor','advanced','robot','drone'].includes(id)){
-  if(id==='drone')for(const i of [0,11])for(const j of [0,11]){box(i,j,5,5,ink);box(i+1,j+1,3,3,cyan)}
-  else for(const i of [0,12]){box(i,2,4,13,ink);for(let j=3;j<15;j+=3)box(i,j,4,1,'#536562')}
-  body(({starter:gold,industrial:'#ee8854',tractor:'#db6950',advanced:'#88ccc3',robot:'#9fcabb',drone:cyan})[id])
+ if(id==='drone'){
+  for(let i=0;i<4;i++){
+   box(2,2,5,4,ink);box(3,3,4,2,metal)
+   c.save();c.translate(-5.5,-5.5);c.rotate(time*32*(i%2?1:-1))
+   box(4,7,8,2,ink);box(4,7,8,1,light);box(7,7,2,2,cyan)
+   c.restore();c.rotate(Math.PI/2)
+  }
+  box(4,4,8,8,ink);box(5,5,6,6,'#269893');box(5,5,6,2,cyan)
+  box(6,7,4,3,ink);box(7,8,2,1,light)
+ }else if(['starter','industrial','tractor','advanced','robot'].includes(id)){
+  for(const i of [0,12]){box(i,2,4,13,ink);for(let j=3;j<15;j+=3)box(i,j,4,1,'#536562')}
+  body(({starter:gold,industrial:'#ee8854',tractor:'#db6950',advanced:'#88ccc3',robot:'#9fcabb'})[id])
   box(4,5,8,6,ink);for(let j=6;j<11;j+=2)box(5,j,6,1,metal);box(6,1,4,2,light)
  }else if(['arm','brace','slide','wire','pipe','split'].includes(id)){
   for(let i=0;i<2;i++){box(5,0,6,16,ink);box(6,0,4,16,color);box(6,0,1,16,light);c.rotate(Math.PI/2)}
@@ -101,7 +109,7 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   else if(id==='battery'||id==='cap'){box(6,0,4,2,metal);box(5,7,6,2,ink);box(7,5,2,6,ink)}
   else if(id==='hammer'){box(6,5,4,10,ink);box(7,6,2,8,gold);box(0,2,16,6,ink);box(1,3,14,3,metal);box(2,3,12,1,light);box(6,2,4,6,gold)}
   else if(id==='coil'){box(5,2,6,13,ink);box(7,1,2,12,cyan);for(let i=4;i<13;i+=3){box(2,i,12,2,ink);box(3,i,10,1,gold)}box(6,0,4,3,light);box(3,13,10,2,metal)}
-  else {box(4,5,8,7,ink);for(let i=0;i<3;i++)box(5+i*2,6,1,id==='cpu'?2:5,color);if(id==='bay')box(6,7,4,3,cyan)}
+  else {box(4,5,8,7,ink);for(let i=0;i<3;i++)box(5+i*2,6,1,id==='cpu'?2:5,color)}
  }
  c.restore()
 }

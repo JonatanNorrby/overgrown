@@ -1,4 +1,4 @@
-import {WORLD,COLS,ROWS} from './config.js?v=0.12.1'
+import {WORLD,COLS,ROWS} from './config.js?v=0.13.0'
 const S=WORLD.cell
 export const landingTime=.32,shotSpeed=275,flight=1.3,relay=150
 // Width is perpendicular to travel. Offset is measured along the tool axis.

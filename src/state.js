@@ -1,9 +1,10 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.12.1';
-import { garage,validateGarage } from './parts.js?v=0.12.1';
-import { densePatch, goldenClover } from './field.js?v=0.12.1';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.13.0';
+import {newAirFleet,newCourier,deliver,dronePrice} from './couriers.js?v=0.13.0'
+import { garage,validateGarage,graph } from './parts.js?v=0.13.0';
+import { densePatch, goldenClover } from './field.js?v=0.13.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.12.1'
+import {starter,bounds,growable} from './lawn.js?v=0.13.0'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())
@@ -50,6 +51,29 @@ export function hydrateState(raw) {
         if(g.fleet.includes(m))retired++
         t.id='arm'
       }
+    }
+    // Convert deployed bays into standalone couriers. Replace structural
+    // bays with arms only where removing the mount breaks connectivity.
+    if(!g.air){
+      g.air=newAirFleet()
+      const drones=g.fleet.filter(m=>m.type==='drone')
+      if(drones.length!==g.fleet[0].tiles.filter(t=>t.id==='bay').length)throw Error('Invalid bays.')
+      for(const d of drones){
+        g.air.ships.push(newCourier())
+        for(const t of d.tiles)g.stock[t.id]=(g.stock[t.id]||0)+1
+      }
+      g.fleet=g.fleet.filter(m=>m.type!=='drone')
+      for(const m of g.fleet.slice(1))m.load=[]
+      for(const plan of g.plans)if(plan.type==='drone')plan.type='robot'
+      for(const m of [...g.fleet,...g.plans]){
+        for(const bay of m.tiles.filter(t=>t.id==='bay')){
+          const rest=m.tiles.filter(t=>t!==bay)
+          if(graph({tiles:rest}).left.size)bay.id='arm'
+          else m.tiles=rest
+        }
+      }
+      state.coins+=integer(g.stock.bay)*dronePrice
+      delete g.stock.bay
     }
     state.garage=validateGarage(g)
     state.coins+=retired*2200
@@ -130,16 +154,18 @@ export function cutCells(state, indices) {
 function price(s,stage,i){
   return stage.value*(densePatch(stage,s.seed,i)?2:1)*(goldenClover(s.seed,i)?3:1)
 }
-export function collect(s,i,limit){
-  if(!s.loose[i]||s.cargo.length>=limit)return false
-  s.cargoCounts[tiers.indexOf(terrain(i))]++
-  s.cargo.push(s.loose[i]);s.pending+=s.loose[i];s.loose[i]=0;s.looseCount--
+export function collect(s,i,limit,load=null){
+  if(!s.loose[i]||(load||s.cargo).length>=limit)return false
+  const tier=tiers.indexOf(terrain(i)),value=s.loose[i]
+  if(load)load.push([tier,value])
+  else{s.cargoCounts[tier]++;s.cargo.push(value);s.pending+=value}
+  s.loose[i]=0;s.looseCount--
   return true
 }
 export function unload(s){
   if(!atDepot(s.player)||!s.cargo.length)return 0
   const amount=s.pending
-  s.sold+=s.cargo.length;s.coins+=amount;s.cargo=[];s.cargoCounts.fill(0);s.pending=0
+  deliver(s,s.cargo.length,amount);s.cargo=[];s.cargoCounts.fill(0);s.pending=0
   return amount
 }
 

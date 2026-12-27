@@ -63,12 +63,6 @@ test('every component compiles and runs',()=>{
   const a=sim(s);advance(a,45,{direction:()=>({x:1,y:0}),flame:true});assert.ok(s.cutCount>0);assert.ok(Number.isFinite(a.player.b.heat))
  }
 })
-test('fleet bays deploy custom drones and recall their hardware',()=>{
- const s=rich();refit(s,0,rig(tile('bay',-1,0)),true)
- const d=machine('drone');d.tiles=[tile('blade',1,0)];refit(s,1,d,true)
- const a=sim(s);advance(a,60);assert.ok(s.cutCount>0);assert.equal(a.helpers[0].b.tiles[0].id,'blade')
- refit(s,0,rig(),true);assert.equal(s.garage.stock.blade,1);assert.equal(s.garage.fleet.length,1)
-})
 test('prestige keeps plans, tech and settings, clears physical parts and awards stars',()=>{
  const s=rich();assert.throws(()=>prestige(s));s.stats.fields=3;s.garage.tech.push('drive');s.garage.plans.push({...rig(tile('arm',1,0)),name:'A'});s.garage.fleet.push(machine('robot'))
  const next=prestige(s);assert.equal(next.garage.stars,3);assert.equal(next.coins,0);assert.equal(next.garage.fleet.length,1);assert.deepEqual(next.garage.plans,s.garage.plans);assert.deepEqual(next.garage.tech,['drive'])
@@ -192,7 +186,7 @@ import {mounted,machineArt} from '../src/art.js'
 import {centerOf} from '../src/field.js'
 
 test('only player chassis receive the speed reduction',()=>{
- for(const [type,base] of Object.entries({starter:175,industrial:155,tractor:130,robot:115,advanced:145,drone:205}))
+ for(const [type,base] of Object.entries({starter:175,industrial:155,tractor:130,robot:115,advanced:145}))
   assert.equal(build(machine(type)).speed,base)
 })
 test('ranged tools reflect power, tank sharing and actual beam width',()=>{
@@ -354,7 +348,7 @@ test('unlimited connected builds survive edits, blueprints and saves beyond 360 
  const s=rich()
  const chain=Array.from({length:400},(_,i)=>tile('arm',-i-1,0))
  const m=rig(...chain,tile('blade',-401,0))
- for(const type of ['starter','industrial','tractor','drone','robot','advanced'])assert.ok(valid({...m,type}))
+ for(const type of ['starter','industrial','tractor','robot','advanced'])assert.ok(valid({...m,type}))
  refit(s,0,m,true)
  s.garage.plans.push({...structuredClone(m),name:'Long build'})
  const next=parseSave(exportSave(s))

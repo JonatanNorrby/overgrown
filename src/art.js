@@ -1,4 +1,5 @@
-import {geometry,center} from './geometry.js?v=0.12.0'
+import {isArm} from './parts.js?v=0.12.1'
+import {geometry,center} from './geometry.js?v=0.12.1'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -144,10 +145,6 @@ export function mounted(c,b,t,time,preview=false){
 }
 export function machineArt(c,b,time,preview=false){
  const u=b.unit,core=b.tree[0]
- c.save();c.translate(core.wx,core.wy);c.rotate(core.dir)
- const r=geometry(b,core).width/2
- sprite(c,'blade',0,0,r*2,0,time)
- c.restore()
  for(const t of b.tiles){
   const p=b.tree[t.parent]
   c.strokeStyle=t.net&&p.net===t.net?'#ebaf50':'#86978b';c.lineWidth=u*.28
@@ -156,11 +153,15 @@ export function machineArt(c,b,time,preview=false){
    c.strokeStyle='#e5c181';c.lineWidth=u*.12;c.stroke()
   }
  }
+ for(const t of b.tiles)if(isArm(t.id))mounted(c,b,t,time,preview)
+ c.save();c.translate(core.wx,core.wy);c.rotate(core.dir)
+ sprite(c,'blade',0,0,geometry(b,core).width,0,time)
+ c.restore()
  // Large heads sit below the hubs so adjacent mounts remain readable.
  for(const t of b.tiles)if(heads.has(t.id))mounted(c,b,t,time,preview)
  mounted(c,b,core,time,preview)
  for(const t of b.tiles){
-  if(!heads.has(t.id))mounted(c,b,t,time,preview)
+  if(!isArm(t.id)&&!heads.has(t.id))mounted(c,b,t,time,preview)
  }
 }
 export function effect(c,e){

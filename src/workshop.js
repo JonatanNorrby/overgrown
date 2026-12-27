@@ -1,7 +1,7 @@
-import {tiers} from './config.js?v=0.12.0'
-import {resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.12.0'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.12.0'
-import {prestigeStars,newState} from './state.js?v=0.12.0'
+import {tiers} from './config.js?v=0.12.1'
+import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.12.1'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.12.1'
+import {prestigeStars,newState} from './state.js?v=0.12.1'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -64,7 +64,7 @@ export class Workshop{
   grid.oncontextmenu=e=>{e.preventDefault();this.erase(this.pos(e))}
   grid.onpointerdown=e=>{
    if(e.button!==0||!e.isPrimary)return
-   const p=this.pos(e);this.drag=this.at(p);grid.setPointerCapture(e.pointerId)
+   const p=this.pos(e);this.drag=this.selected&&key(this.selected)===key(p)?this.selected:this.at(p);grid.setPointerCapture(e.pointerId)
    if(!this.drag)this.pan={x:e.clientX,y:e.clientY,cx:this.cx,cy:this.cy}
   }
   grid.onpointerup=e=>{
@@ -73,7 +73,7 @@ export class Workshop{
    this.pan=null;grid.classList.remove('panning')
    if(moved)return
    const p=this.pos(e),t=this.drag;this.drag=null;this.ghost=null
-   if(t&&key(p)!==key(t))this.edit(m=>Object.assign(m.tiles.find(a=>key(a)===key(t)),p))
+   if(t&&key(p)!==key(t))this.edit(m=>Object.assign(m.tiles.find(a=>slot(a)===slot(t)),p))
    else this.place(p)
   }
   grid.ondragover=e=>e.preventDefault()
@@ -99,10 +99,16 @@ export class Workshop{
   return {x:Math.floor(this.cx+((e.clientX-r.left)/r.width-.5)*this.span+.5),
           y:Math.floor(this.cy+((e.clientY-r.top)/r.height-.5)*this.span+.5)}
  }
- at(p){return this.m.tiles.find(t=>key(t)===key(p))}
+ at(p){
+  const stack=this.m.tiles.filter(t=>key(t)===key(p))
+  return stack.find(t=>!isArm(t.id))||stack[0]
+ }
+ canMount(t,id){
+  return !!(t&&isArm(t.id)&&id&&!isArm(id)&&(this.mounting||this.drag))
+ }
  open(){
   if(!this.m)this.index=0
-  this.resetView()
+  this.resetView();this.mounting=false
   this.last=null;this.selected=null;this.spare=null;this.ghost=null;this.render()
  }
  undo(){
@@ -133,10 +139,10 @@ export class Workshop{
   }catch(e){this.draw(e.message)}
  }
  erase(p,selling=false){
-  const part=this.at(p)
+  const part=this.m.tiles.includes(p)?p:this.at(p)
   if(!part)return
   this.edit(m=>{
-   m.tiles=m.tiles.filter(t=>key(t)!==key(p))
+   m.tiles=m.tiles.filter(t=>slot(t)!==slot(part))
    m.tiles=graph(m).tree.slice(1).map(({x,y,r,id})=>({x,y,r,id}))
   },false,selling?part.id:null)
  }
@@ -145,11 +151,19 @@ export class Workshop{
   if(!p.x&&!p.y){this.selected=null;this.draw('Center deck · choose a part, then tap a neighboring tile.');return}
   if(!this.id)return this.erase(p)
   const t=this.at(p)
-  if(t){this.selected=t;this.draw(parts[t.id].name+' selected. Rotate, remove, sell for 75%, or drag to move.');return}
+  if(t&&!this.canMount(t,this.id)){
+   this.mounting=false
+   const lower=this.m.tiles.find(v=>isArm(v.id)&&key(v)===key(p))
+   const stacked=lower&&lower!==t
+   this.selected=stacked&&this.selected===t?lower:t
+   const other=this.selected===t?lower:t
+   this.draw(parts[this.selected.id].name+' selected. '+(stacked?'Tap again for '+parts[other.id].name+'.':'Rotate, remove, sell for 75%, or drag to move.'))
+   return
+  }
   this.edit(m=>m.tiles.push({...p,r:this.r,id:this.id}))
  }
  rotate(){
-  if(this.selected)this.edit(m=>{const t=m.tiles.find(v=>key(v)===key(this.selected));t.r=(t.r+1)%4})
+  if(this.selected)this.edit(m=>{const t=m.tiles.find(v=>slot(v)===slot(this.selected));t.r=(t.r+1)%4})
   else{this.r=(this.r+1)%4;this.draw()}
  }
  render(msg){
@@ -218,14 +232,14 @@ export class Workshop{
    }
   }else{
    if(this.tab==='Tools')note('First expansion in each direction brings reeds ('+tiers[1].value+' coins each). Fit a sickle bar. The second brings brambles ('+tiers[2].value+' coins each). Try a flail or combine frost and a chainsaw.')
-   else if(this.tab==='Harvest')note('Fit a part on a free edge to buy it. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
-   else note('Select or drag a part onto a free edge. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
+   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. All machines fill one bin. Drive the main mower to the central hut to sell. A control unit enables Collect mode on helpers.')
+   else note('Mount parts on arms or free edges. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
-    const choose=()=>{this.selected=null;this.spare=held?d.id:null;this.id=d.id;this.r=0;this.draw(held?d.name+' in storage · Sell one for 75% or mount it on the grid.':undefined);for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
+    const choose=()=>{this.mounting=true;this.selected=null;this.spare=held?d.id:null;this.id=d.id;this.r=0;this.draw(held?d.name+' in storage · Sell one for 75% or mount it on the grid.':undefined);for(const n of c.querySelectorAll('button'))n.classList.toggle('active',n===b)}
     const b=row(d.id,d.name,d.info+' · '+d.mass+' wt · '+(d.power<0?'+':'')+(-d.power)+' W',locked?'Research':held?held+' owned':'✦ '+fmt(d.cost),choose)
     b.disabled=!!locked;b.classList.toggle('active',this.id===d.id);b.draggable=!locked
-    b.ondragstart=e=>{if(this.id!==d.id)choose();e.dataTransfer.setData('text/plain',d.id)}
+    b.ondragstart=e=>{choose();e.dataTransfer.setData('text/plain',d.id)}
    }
   }
   c.scrollTop=y
@@ -254,14 +268,15 @@ export class Workshop{
     ctx.fillRect((i-.5)*unit+.25,(j-.5)*unit+.25,unit-.5,unit-.5)
    }
   }
+  const tile=this.drag||this,occupied=this.ghost&&this.at(this.ghost)
+  const ghost=this.ghost&&tile.id&&(this.ghost.x||this.ghost.y)&&
+   (!occupied||this.canMount(occupied,tile.id))&&{
+    id:tile.id,wx:this.ghost.x*unit,wy:this.ghost.y*unit,dir:(tile.r-1)*Math.PI/2}
+  const preview=()=>{ctx.save();ctx.globalAlpha=.65;mounted(ctx,b,ghost,0,true);ctx.restore()}
+  if(ghost&&isArm(ghost.id))preview()
   machineArt(ctx,b,0,true)
-  if(this.selected){ctx.strokeStyle='#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
-  if(this.ghost&&!this.at(this.ghost)&&(this.ghost.x||this.ghost.y)&&(this.drag||this.id)){
-   const tile=this.drag||this
-   const g={id:tile.id,wx:this.ghost.x*unit,wy:this.ghost.y*unit,dir:(tile.r-1)*Math.PI/2}
-   ctx.save();ctx.globalAlpha=.65
-   mounted(ctx,b,g,0,true);ctx.restore()
-  }
+  if(ghost&&!isArm(ghost.id))preview()
+  if(this.selected){ctx.strokeStyle=isArm(this.selected.id)?'#85e6ed':'#ffdc8c';ctx.lineWidth=1;ctx.strokeRect((this.selected.x-.5)*unit,(this.selected.y-.5)*unit,unit,unit)}
   const metrics=$('metrics');metrics.replaceChildren()
   const tag=(str,warn)=>el('span',str,metrics).className=warn?'warning':''
   for(const [id,title,over,detail] of performanceStats(b)){

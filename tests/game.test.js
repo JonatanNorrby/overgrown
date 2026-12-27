@@ -32,7 +32,7 @@ test('edge expansion requires presence and money and persists',()=>{
  assert.deepEqual(hydrateState(s),s)
 })
 test('validate geometry, duplicates, connections and mount points',()=>{
- for(const m of [rig(tile('arm',0,0)),rig(tile('blade',2,0)),rig(tile('arm',1,1)),rig(tile('arm',1,0),tile('blade',1,0)),rig(tile('missing',1,0))])assert.ok(!valid(m))
+ for(const m of [rig(tile('arm',0,0)),rig(tile('blade',2,0)),rig(tile('arm',1,1)),rig(tile('saw',1,0),tile('blade',1,0)),rig(tile('missing',1,0))])assert.ok(!valid(m))
  const m=rig(tile('arm',1,0),tile('arm',2,0),tile('arm',3,0),tile('blade',4,0));assert.ok(valid(m))
 })
 test('refits atomically purchase, move and return parts',()=>{
@@ -384,4 +384,62 @@ test('workshop zoom keeps the tile under the cursor in place after panning',()=>
  assert.deepEqual(shop.pos(e),{x:-98,y:449})
  shop.resetView()
  assert.deepEqual(shop.pos(e),{x:2,y:-1})
+})
+test('arms carry one part on top and still connect a branch, in either placement order',()=>{
+ for(const id of ['arm','brace','joint','slide']){
+  const support=tile(id,1,0),top=tile('laser',1,0),side=tile('blade',2,0)
+  assert.ok(!valid(rig(support,tile('arm',1,0))))
+  assert.ok(!valid(rig(support,top,tile('tank',1,0))))
+  for(const m of [rig(support,top,side),rig(top,side,support)]){
+   assert.ok(valid(m))
+   const b=build(m)
+   pose(b,{x:40,y:20,angle:1.9},.8)
+   const arm=b.tiles.find(t=>t.id===id),laser=b.tiles.find(t=>t.id==='laser')
+   assert.equal(b.tree[laser.parent],arm)
+   assert.equal(b.tree[b.tiles.find(t=>t.id==='blade').parent],arm)
+   assert.deepEqual([laser.wx,laser.wy,laser.dir],[arm.wx,arm.wy,arm.dir])
+   assert.equal(b.demand,parts[id].power+8)
+   assert.equal(b.capacity,id==='brace'?29:24)
+  }
+ }
+})
+test('stacked networks preserve adjacent fuel, cooling and planting bonuses',()=>{
+ const b=build(rig(tile('tank',1,0),tile('arm',1,0),tile('arm',2,0),tile('fire',2,0),
+  tile('cool',2,1),tile('arm',2,1),tile('planter',-1,0),tile('arm',-1,0),tile('seed',-2,0),tile('arm',-2,0)))
+ assert.equal(b.nets[0].ratio,1)
+ assert.equal(b.tiles.find(t=>t.id==='fire').cooled,true)
+ assert.equal(b.planting,5)
+})
+test('workshop mounts, rotates and sells each layer independently across saves and undo',()=>{
+ const s=rich(),p={x:1,y:0}
+ refit(s,0,rig(tile('arm',1,0),tile('rake',2,0)),true)
+ const shop=testShop(s),coins=s.coins
+ shop.mounting=true;shop.r=0;shop.place(p)
+ assert.equal(s.coins,coins-parts.blade.cost)
+ assert.equal(shop.m.tiles.length,3)
+ shop.place(p);assert.equal(shop.selected.id,'blade')
+ shop.rotate()
+ assert.equal(shop.at(p).r,1)
+ assert.equal(shop.m.tiles[0].r,0)
+ s.garage.plans.push({...structuredClone(shop.m),name:'Stack'})
+ assert.deepEqual(parseSave(exportSave(s)).garage,s.garage)
+ shop.place(p);shop.sell()
+ assert.equal(shop.at(p).id,'arm')
+ assert.equal(shop.m.tiles.length,2)
+ shop.undo();shop.place(p);shop.place(p)
+ assert.equal(shop.selected.id,'arm')
+ shop.sell();assert.equal(shop.at(p).id,'blade')
+ assert.equal(shop.m.tiles.length,2)
+ assert.equal(s.coins,coins-parts.blade.cost+90)
+})
+test('arm pixels draw before tool heads on the field and in the workshop',()=>{
+ const b=build(rig(tile('rake',1,0),tile('arm',1,0)))
+ pose(b,{x:0,y:0,angle:-Math.PI/2},0)
+ for(const preview of [true,false]){
+  const calls=[]
+  const ctx=new Proxy({fillRect:(...a)=>calls.push(a.join(','))},{get:(o,k)=>o[k]??(()=>{})})
+  machineArt(ctx,b,0,preview)
+  const arm=calls.indexOf('-3,-8,6,16'),rake=calls.indexOf('0,0,36,4')
+  assert.ok(arm>=0&&rake>arm)
+ }
 })

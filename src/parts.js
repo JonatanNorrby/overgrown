@@ -5,8 +5,8 @@ function group(category,rows){
    parts[id]={id,name,cost,mass,power,info,tech,category}
 }
 group('Frames',[
- ['arm','Steel arm',120,1,0,'Extend the frame one tile.'],
- ['brace','Reinforced arm',650,2,0,'Supports 5 extra weight on adjacent heavy tools.'],
+ ['arm','Steel arm',120,1,0,'Extend the frame. Fit one attachment on top or connect parts beside it.'],
+ ['brace','Reinforced arm',650,2,0,'Adds 5 capacity for a heavy part on top or beside it.'],
  ['joint','Rotating joint',3600,3,2,'Spins the parts mounted beyond it.'],
  ['slide','Telescopic arm',2400,2,1,'Extends its branch along the arrow, then retracts.'],
  ['pipe','Fuel pipe',150,1,0,'Join orange fuel parts side to side.'],
@@ -64,30 +64,50 @@ export const research={heavy:['Heavy tractor',2],advanced:['Advanced robot',1],b
 export const machine=type=>({type,mode:'Nearest',tiles:[]})
 export const garage=()=>({fleet:[machine('starter')],stock:{},plans:[],tech:[],stars:0,runs:0})
 export const key=p=>p.x+','+p.y
+const arms=new Set(['arm','brace','joint','slide'])
+export const isArm=id=>arms.has(id)
+export const slot=p=>key(p)+(isArm(p.id)?'/arm':'/part')
 export const near=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1
 export const count=(m,id)=>m.tiles.filter(t=>t.id===id).length
 export const core={x:0,y:0,id:'core',r:0}
 // Look up only the four neighboring cells. Preserve original mount order
 // when two paths could connect the same part to different moving arms.
 function neighbors(tiles){
- const cells=new Map(tiles.map((t,i)=>[key(t),i]))
+ const cells=new Map()
+ tiles.forEach((t,i)=>{
+  const k=key(t)
+  if(!cells.has(k))cells.set(k,[])
+  cells.get(k).push(i)
+ })
  return ({x,y})=>[cells.get((x+1)+','+y),cells.get((x-1)+','+y),
   cells.get(x+','+(y+1)),cells.get(x+','+(y-1))]
-  .filter(i=>i!==undefined).sort((a,b)=>a-b).map(i=>tiles[i])
+  .filter(Boolean).flat().sort((a,b)=>a-b).map(i=>tiles[i])
 }
 export function graph(m){
- const tree=[{...core,parent:-1}],left=new Set(m.tiles),adjacent=neighbors(m.tiles)
- for(let i=0;i<tree.length;i++)for(const p of adjacent(tree[i])){
-  if(left.delete(p))tree.push({...p,parent:i})
+ // Route the frame through the lower layer regardless of placement order.
+ const supports=new Set(m.tiles.filter(t=>isArm(t.id)).map(key))
+ const upper=new Map(),base=[]
+ for(const t of m.tiles){
+  if(!isArm(t.id)&&supports.has(key(t)))upper.set(key(t),t)
+  else base.push(t)
+ }
+ const tree=[{...core,parent:-1}],left=new Set(m.tiles),adjacent=neighbors(base)
+ for(let i=0;i<tree.length;i++){
+  const t=tree[i]
+  if(isArm(t.id)){
+   const top=upper.get(key(t))
+   if(top&&left.delete(top))tree.push({...top,parent:i})
+  }else if(upper.has(key(t)))continue
+  for(const p of adjacent(t))if(left.delete(p))tree.push({...p,parent:i})
  }
  return {tree,left}
 }
 export const modes=['Nearest','Perimeter','Thick grass','Isolated','Follow','Collect']
 export function valid(m){
  if(!m||!Object.hasOwn(frames,m.type)||!modes.includes(m.mode)||!Array.isArray(m.tiles))return false
- if(m.tiles.some(p=>!p||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
+ if(m.tiles.some(p=>!p||(!p.x&&!p.y)||!Object.hasOwn(parts,p.id)||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3))return false
  return !m.tiles.some(p=>p.id==='bay'&&['robot','advanced','drone'].includes(m.type))&&
- new Set([core,...m.tiles].map(key)).size===m.tiles.length+1&&!graph(m).left.size
+ new Set(m.tiles.map(slot)).size===m.tiles.length&&!graph(m).left.size
 }
 export function validateGarage(g){
  const nat=n=>Number.isSafeInteger(n)&&n>=0
@@ -110,7 +130,7 @@ export function sellSpare(s,id){
 // One transaction returns removed parts to inventory before pricing missing ones.
 export function refit(s,index,m,apply=false){
  const g=s.garage,old=g.fleet[index],stock={...g.stock}
- if(!valid(m))throw Error('Use one part per tile and connect each part by an edge to the center.')
+ if(!valid(m))throw Error('Connect parts by an edge. Each tile holds one arm and one attachment.')
  if(!old||old.type!==m.type)throw Error('Select a matching chassis.')
  const add=p=>stock[p.id]=(stock[p.id]||0)+1
  old.tiles.forEach(add)
@@ -155,7 +175,8 @@ export function build(m,tech=[]){
    t.cooled=around(t).some(v=>v.id==='cool');t.timer=0
 
  }
- const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&around(t).some(v=>parts[v.id].mass>=4)).length
+ const heavy=new Set(tiles.filter(t=>parts[t.id].mass>=4).map(key))
+ const engines=count(m,'engine'),capacity=frame[2]+16*engines+5*tiles.filter(t=>t.id==='brace'&&(heavy.has(key(t))||around(t).some(v=>parts[v.id].mass>=4))).length
  const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
  const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
@@ -166,7 +187,7 @@ export function pose(b,a,time){
  Object.assign(b.tree[0],{wx:a.x,wy:a.y,turn:base,dir:a.angle})
  for(const t of b.tiles){
    const p=b.tree[t.parent],ang=p.turn,dx=t.x-p.x,dy=t.y-p.y
-   const stretch=p.id==='slide'?(1+Math.sin(time*2))*.75:0
+   const stretch=p.id==='slide'&&(dx||dy)?(1+Math.sin(time*2))*.75:0
    t.wx=p.wx+b.unit*(dx*Math.cos(ang)-dy*Math.sin(ang)+stretch*Math.cos(p.dir))
    t.wy=p.wy+b.unit*(dx*Math.sin(ang)+dy*Math.cos(ang)+stretch*Math.sin(p.dir))
    t.turn=ang+(t.id==='joint'?time*1.6:0)

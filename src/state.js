@@ -1,14 +1,15 @@
-import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.13.0';
-import {newAirFleet,newCourier,deliver,dronePrice} from './couriers.js?v=0.13.0'
-import { garage,validateGarage,graph } from './parts.js?v=0.13.0';
-import { densePatch, goldenClover } from './field.js?v=0.13.0';
+import { LEGACY_UPGRADES,V2_UPGRADES,V3_UPGRADES,SAVE_SCHEMA,atDepot,WORLD,COLS,ROWS,TOTAL_CELLS,terrain,tiers,legacyStage } from './config.js?v=0.14.0';
+import {newAirFleet,newCourier,deliver,dronePrice} from './couriers.js?v=0.14.0'
+import {validateSites} from './irrigation.js?v=0.14.0'
+import { garage,validateGarage,graph } from './parts.js?v=0.14.0';
+import { densePatch, goldenClover } from './field.js?v=0.14.0';
 
 export function newSeed() { return Math.floor(Math.random() * 0x7fffffff); }
-import {starter,bounds,growable} from './lawn.js?v=0.13.0'
+import {starter,bounds,growable} from './lawn.js?v=0.14.0'
 const spawn=()=>({x:WORLD.width/2,y:WORLD.height/2+140});
 export function newState(seed = newSeed()) {
   const box=bounds(starter())
-  return { land:starter(),growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], cargoCounts:[0,0,0], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true, mouseSteering: false } };
+  return { land:starter(),sites:[],growth:0,sold:0,schema: SAVE_SCHEMA, coins: 0, loose:Array(TOTAL_CELLS).fill(0), looseCount:0, cargo:[], cargoCounts:[0,0,0], pending:0, seed, cut: Array.from({length:TOTAL_CELLS},(_,i)=>+!growable(box,i)), work: Array(TOTAL_CELLS).fill(0), cutCount:0, player:spawn(), garage:garage(), stats: { grass: 0, fields: 0 }, settings: { effects: true } };
 }
 
 const integer = (n, fallback=0, max=Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 ? Math.min(n,max) : fallback;
@@ -75,6 +76,20 @@ export function hydrateState(raw) {
       state.coins+=integer(g.stock.bay)*dronePrice
       delete g.stock.bay
     }
+    const retiredParts={planter:320,water:850,seed:1250}
+    for(const [id,value] of Object.entries(retiredParts)){
+      state.coins+=integer(g.stock[id])*value
+      delete g.stock[id]
+    }
+    for(const m of [...g.fleet,...g.plans]){
+      if(m===g.fleet[0]&&m.mode==='Follow')m.mode='Nearest'
+      for(const t of m.tiles.filter(t=>Object.hasOwn(retiredParts,t.id))){
+        if(g.fleet.includes(m))state.coins+=retiredParts[t.id]
+        const rest=m.tiles.filter(v=>v!==t)
+        if(graph({tiles:rest}).left.size)t.id='arm'
+        else m.tiles=rest
+      }
+    }
     state.garage=validateGarage(g)
     state.coins+=retired*2200
   }else refundLegacy(raw,state);
@@ -136,7 +151,7 @@ export function hydrateState(raw) {
   state.player.x=Math.min(box.right,Math.max(box.left,state.player.x))
   state.player.y=Math.min(box.bottom,Math.max(box.top,state.player.y))
   state.stats = { grass: integer(raw.stats?.grass), fields: integer(raw.stats?.fields) };
-  state.settings.mouseSteering = raw.settings?.mouseSteering === true;
+  state.sites=validateSites(state.land,raw.sites??[]);
   state.settings.effects = raw.settings?.effects !== false;
   return state;
 }

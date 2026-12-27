@@ -1,8 +1,9 @@
-import {landingTime,shot} from './geometry.js?v=0.13.0'
-import {bounds} from './lawn.js?v=0.13.0'
-import { machineArt,effect,sprite } from './art.js?v=0.13.0';
-import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.13.0';
-import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.13.0';
+import {equipment} from './irrigation.js?v=0.14.0'
+import {landingTime,shot} from './geometry.js?v=0.14.0'
+import {bounds} from './lawn.js?v=0.14.0'
+import { machineArt,effect,sprite } from './art.js?v=0.14.0';
+import { DEPOT, WORLD, COLS, ROWS, TOTAL_CELLS, terrain,tiers,lawnStyle } from './config.js?v=0.14.0';
+import { centerOf, seeded, densePatch, cellRandom, goldenClover } from './field.js?v=0.14.0';
 
 const {width:W,height:H,margin:M,cell:S}=WORLD;
 const makeLayer=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c;};
@@ -330,15 +331,60 @@ export class Renderer {
     }
     ctx.globalAlpha=1
   }
-  frame(sim,dt,camera){
+  fieldEquipment(ctx,field,time){
+    const draw=(kind,i,ghost=false)=>{
+      const {x,y}=centerOf(i),spec=equipment[kind],r=spec.radius*S
+      const color=ghost&&!field.valid()?'#ff8b79':spec.color
+      ctx.save();ctx.translate(x,y)
+      if(ghost||field?.site?.i===i){
+        ctx.fillStyle=color+'3a';ctx.strokeStyle=color;ctx.lineWidth=2
+        ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke()
+        if(ghost)ctx.globalAlpha=.8
+      }
+      const seed=kind==='seed',jets=kind==='rotor'?4:2
+      ellipse(ctx,0,4,13,6,'#14372577')
+      round(ctx,-10,-6,20,14,4,'#17322d')
+      round(ctx,-8,-6,16,11,3,seed?'#a56231':'#396b78')
+      round(ctx,-7,-6,14,3,1,color)
+      if(seed){
+        round(ctx,-8,-12,16,9,2,'#432f20')
+        for(let k=0;k<6;k++){ctx.fillStyle=k%2?color:'#fff4bb';ctx.fillRect(-6+k%3*4,-11+Math.floor(k/3)*3,3,2)}
+      }else{
+        line(ctx,0,-3,0,-13,'#172d33',6)
+        line(ctx,0,-3,0,-13,'#9ccac6',3)
+        ctx.save();ctx.translate(0,-12);ctx.rotate(time*2)
+        for(let k=0;k<jets;k++){
+          line(ctx,0,0,10,0,'#1b3934',6);line(ctx,0,0,10,0,color,3)
+          ctx.rotate(Math.PI*2/jets)
+        }
+        ctx.restore()
+        ellipse(ctx,0,-12,3,3,'#ecfbf8')
+      }
+      if(!ghost&&this.state.settings.effects){
+        for(let j=0;j<jets*6;j++){
+          const f=(time*1.35+j/12)%1,angle=time*2+Math.PI*2*j/jets-f*1.6
+          const d=f*r
+          ctx.globalAlpha=(1-f)*.88
+          ctx.fillStyle=j%3?color:'#fffde6'
+          ctx.fillRect(Math.cos(angle)*d,Math.sin(angle)*d-10-14*Math.sin(f*Math.PI),3,3)
+        }
+      }
+      ctx.restore()
+    }
+    for(const t of this.state.sites)draw(t.kind,t.i)
+    if(field?.kind&&field.hover>=0&&field.hover<TOTAL_CELLS)draw(field.kind,field.hover,true)
+  }
+  frame(sim,dt,camera,field){
     const ctx=this.ctx,{x,y,width,height}=camera;
     ctx.setTransform(this.canvas.width/width,0,0,this.canvas.height/height,-x*this.canvas.width/width,-y*this.canvas.height/height);
+    ctx.fillStyle='#213c2d';ctx.fillRect(x,y,width,height)
     ctx.drawImage(this.ground,x,y,width,height,x,y,width,height);
     for(const i of this.falling)if(!sim.landing.has(i)){
       this.pile(this.grass.getContext('2d'),i);this.falling.delete(i)
     }
     ctx.drawImage(this.grass,x,y,width,height,x,y,width,height);
     this.depot(ctx)
+    this.fieldEquipment(ctx,field,sim.time)
     for(const [i,t] of sim.landing)this.pile(ctx,i,this.state.settings.effects?Math.sin(Math.PI*(t-sim.time)/landingTime)*14:0)
     {
       for(const e of sim.effects)effect(ctx,e)
@@ -378,6 +424,10 @@ export class Renderer {
       }
     }
     for(const d of this.state.garage.air.ships)if(d.returning||d.count||d.target>=0)ellipse(ctx,d.x*sx,d.y*sy,2.5,2.5,'#7cffff')
+    for(const site of this.state.sites){
+      const p=centerOf(site.i)
+      ellipse(ctx,p.x*sx,p.y*sy,2,2,equipment[site.kind].color)
+    }
     for(const helper of sim.helpers)ellipse(ctx,helper.x*sx,helper.y*sy,2,2,'#f3c76e');
 
     ellipse(ctx,sim.player.x*sx,sim.player.y*sy,3,3,'#fff7dd');

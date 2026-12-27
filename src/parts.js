@@ -1,4 +1,4 @@
-import {newAirFleet,validateAir} from './couriers.js?v=0.13.0'
+import {newAirFleet,validateAir} from './couriers.js?v=0.14.0'
 // Cost, mass, power demand and behavior are shared by the shop and field.
 export const parts={}
 function group(category,rows){
@@ -15,9 +15,6 @@ group('Frames',[
  ['wire','Power cable',100,0,0,'Low-weight electrical bridge between modules.']
 ])
 group('Harvest',[
- ['planter','Planter',320,2,1,'Grow 2 extra grass patches per second on collected ground anywhere on the lawn.'],
- ['water','Irrigator',850,2,1,'Double each adjacent planter’s output. One irrigator can serve several planters.'],
- ['seed','Seed hopper',1250,3,0,'Add 3 patches per second to every adjacent planter, before irrigation.'],
  ['rake','Grass rake',220,1,0,'Straight 5 × 1 comb. Mount two tiles behind the mower on an arm to catch fallen grass.'],
  ['bin','Grass hopper',450,3,0,'Add 40 spaces to this machine’s bin.'],
  ['vac','Vacuum',1650,3,2,'Suction gathers an 11 × 11 area. Works anywhere on the frame.'],
@@ -35,7 +32,7 @@ group('Tools',[
  ['blade','Rotary blade',550,3,2,'2 × 2 spinning cutter. Mount on an arm for more reach.'],
  ['sickle','Sickle bar',680,2,2,'3 × 1 cutter. 5× cutting strength on reeds, 2× on brambles.'],
  ['flail','Flail mower',2300,6,4,'3 × 2 toothed drum. 12× cutting strength on brambles, 4× on reeds.'],
- ['fire','Flamethrower',3300,4,1,'Q burns a strip. Connect a tank directly or through pipes.'],
+ ['fire','Flamethrower',3300,4,1,'Fires automatic bursts. Connect a tank directly or through pipes.'],
  ['saw','Chainsaw',1900,4,3,'1 × 4 forward cut. Triple strength on reeds and brambles.'],
  ['laser','Laser',5400,4,6,'1 × 10 beam at full power. High heat.'],
  ['boom','Boomerang',4200,3,3,'Launch a returning blade every 4 seconds.'],
@@ -57,11 +54,11 @@ group('Support',[
  ['reactor','Fusion cell',12000,4,-10,'Compact 10-power generator.','fusion']
 ])
 export const frames={
- starter:['Starter mower',7,24,175,0],industrial:['Industrial mower',11,47,155,15500],
- tractor:['Heavy tractor',15,85,130,36000,'heavy'],robot:['Helper robot',5,14,115,4800],
+ starter:['Scout robot',7,24,175,0],industrial:['Industrial robot',11,47,155,15500],
+ tractor:['Heavy robot',15,85,130,36000,'heavy'],robot:['Helper robot',5,14,115,4800],
  advanced:['Advanced robot',7,26,145,14500,'advanced']
 }
-export const research={heavy:['Heavy tractor',2],advanced:['Advanced robot',1],ballistics:['Blade launcher',1],fusion:['Fusion cell',3],drive:['Permanent +10% drive speed',2]}
+export const research={heavy:['Heavy robot',2],advanced:['Advanced robot',1],ballistics:['Blade launcher',1],fusion:['Fusion cell',3],drive:['Permanent +10% drive speed',2]}
 export const machine=type=>({type,mode:'Nearest',tiles:[],...(['robot','advanced'].includes(type)?{load:[]}:{})})
 export const garage=()=>({air:newAirFleet(),fleet:[machine('starter')],stock:{},plans:[],tech:[],stars:0,runs:0})
 export const key=p=>p.x+','+p.y
@@ -166,10 +163,6 @@ export function build(m,tech=[]){
  let mass=0,supply=4,demand=0
  for(const t of tiles){
    const d=parts[t.id];mass+=d.mass;supply+=Math.max(0,-d.power);demand+=Math.max(0,d.power)
-   if(t.id==='planter'){
-     const adjacent=around(t)
-     t.rate=(2+3*adjacent.filter(v=>v.id==='seed').length)*(adjacent.some(v=>v.id==='water')?2:1)
-   }
    t.cooled=around(t).some(v=>v.id==='cool');t.timer=0
 
  }
@@ -178,7 +171,7 @@ export function build(m,tech=[]){
  const unloadedSpeed=(frame[3]+Math.min(3,engines)*14)*(tech.includes('drive')?1.1:1)
  const speed=unloadedSpeed/(1+.16*mass/capacity+Math.max(0,mass/capacity-1))
  const battery=25*count(m,'battery'),cap=count(m,'cap')
- return {planting:tiles.reduce((v,t)=>v+(t.rate||0),0),tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:['robot','advanced'].includes(m.type)?18:23}
+ return {tree,tiles,nets,mass,supply,demand,capacity,unloadedSpeed,speed,battery,charge:battery,cap,stored:0,boost:0,heat:0,hot:false,auto:!!count(m,'cpu'),m,unit:['robot','advanced'].includes(m.type)?18:23}
 }
 export function pose(b,a,time){
  const base=a.angle+Math.PI/2

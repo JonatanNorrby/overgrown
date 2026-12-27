@@ -1,8 +1,8 @@
-import {dronePrice,buyDrone,upgrades} from './couriers.js?v=0.13.0'
-import {tiers} from './config.js?v=0.13.0'
-import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.13.0'
-import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.13.0'
-import {prestigeStars,newState} from './state.js?v=0.13.0'
+import {dronePrice,buyDrone,upgrades} from './couriers.js?v=0.14.0'
+import {tiers} from './config.js?v=0.14.0'
+import {isArm,slot,resale,sellSpare,powerFraction,binSize,parts,frames,machine,build,pose,refit,modes,count,key,graph,research} from './parts.js?v=0.14.0'
+import {sprite,machineArt,mounted,modelExtent} from './art.js?v=0.14.0'
+import {prestigeStars,newState} from './state.js?v=0.14.0'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 function el(tag,text,parent,click){
  const node=document.createElement(tag);node.textContent=text;parent.append(node)
@@ -169,10 +169,10 @@ export class Workshop{
  render(msg){
   const fleet=$('fleet'),program=$('program'),nav=$('categories')
   fleet.replaceChildren();program.replaceChildren();nav.replaceChildren()
-  this.g.fleet.forEach((m,i)=>el('option',frames[m.type][0]+(i?' #'+i:''),fleet).value=i)
+  this.g.fleet.forEach((m,i)=>el('option','R'+String(i+1).padStart(2,'0')+' · '+frames[m.type][0],fleet).value=i)
   fleet.value=this.index
-  for(const mode of modes)el('option',mode,program)
-  program.value=this.m.mode;program.hidden=!this.index;program.disabled=!count(this.m,'cpu')
+  for(const mode of modes)if(this.index||mode!=='Follow')el('option',mode,program)
+  program.value=this.m.mode;program.hidden=false;program.disabled=!count(this.m,'cpu')
   program.title='Add a control unit to program this machine'
   $('undo').disabled=!this.last
   for(const tab of ['Harvest','Tools','Frames','Support','Fleet','Drones','Plans','Prestige']){
@@ -197,7 +197,7 @@ export class Workshop{
     this.last=null;this.commit();this.render(id==='ship'?'Courier ready.':'Courier fleet upgraded.')
    }
    el('h3',n+' courier'+(n===1?'':'s')+' · '+air.ships.reduce((sum,d)=>sum+d.count,0)+' clippings in flight',c)
-   note('Couriers fly from the hut to your mower and helpers. They empty a bin at half capacity or after 5 seconds with cargo. You earn coins on delivery.')
+   note('Couriers collect from working robots to save return trips. They empty a bin at half capacity or after 5 seconds with cargo. You earn coins on delivery.')
    row('drone','Courier drone','Carries a whole bin. Uses no mower space, weight or power.',n>=32?'Fleet full':'✦ '+fmt(dronePrice),()=>buy('ship')).disabled=n>=32||s.coins<dronePrice
    el('h3','Fleet upgrades',c)
    note('Applies to every courier you own and buy.')
@@ -207,14 +207,14 @@ export class Workshop{
     row(u.icon,u.name+' · '+level+'/'+u.prices.length,stat,price?'✦ '+fmt(price):'Max',()=>buy(id)).disabled=!n||!price||s.coins<price
    }
   }else if(this.tab==='Fleet'){
-   note('Each helper fills its own bin. Buy couriers in Drones or drive near a helper to transfer its load if you have no drones.')
+   note('Robots mow, gather and sell automatically. Add a helper or replace the first robot’s chassis. Couriers can empty bins in the field.')
    for(const [id,[name,n,weight,speed,cost,tech]] of Object.entries(frames)){
     if(!cost)continue
     const locked=tech&&!g.tech.includes(tech),main=['industrial','tractor'].includes(id)
     const b=row(id,name,'Unlimited grid · '+weight+' load · '+speed+' speed',locked?'Research':'✦ '+fmt(cost),()=>{
      if(s.coins<cost)return this.draw('Not enough coins.')
      if(main){
-      if(!confirm('Replace your main chassis? Mounted parts return to inventory.'))return
+      if(!confirm('Replace the first robot’s chassis? Mounted parts return to inventory.'))return
       refit(s,0,machine(g.fleet[0].type),true);g.fleet[0]=machine(id);this.index=0
      }else{
       if(g.fleet.length>=32)return this.draw('Fleet full.')
@@ -240,7 +240,7 @@ export class Workshop{
    })
   }else if(this.tab==='Prestige'){
    el('h3','★ '+g.stars+' research stars · Run '+(g.runs+1),c)
-   note('Earn one star per 2,500 clippings sold. Sold this run · '+fmt(s.sold)+'. Prestige starts over with a starter mower. Land, coins, parts and fleet reset. Research, blueprints and settings stay.')
+   note('Earn one star per 2,500 clippings sold. Sold this run · '+fmt(s.sold)+'. Prestige starts over with a Scout robot. Land, irrigation, coins, parts and fleet reset. Research, blueprints and settings stay.')
    el('button','Prestige for '+prestigeStars(s)+' ★',c,()=>{if(confirm('Start a new run? This clears coins, land, machines and parts. You keep research and blueprints.')){this.index=0;this.replace(prestige(s))}}).disabled=!prestigeStars(s)
    for(const [id,[name,cost]] of Object.entries(research)){
     const owned=g.tech.includes(id)
@@ -248,7 +248,7 @@ export class Workshop{
    }
   }else{
    if(this.tab==='Tools')note('First expansion in each direction brings reeds ('+tiers[1].value+' coins each). Fit a sickle bar. The second brings brambles ('+tiers[2].value+' coins each). Try a flail or combine frost and a chainsaw.')
-   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. Each mower has a bin. Sell at the hut or hire a courier in Drones. A control unit enables Collect mode on helpers.')
+   else if(this.tab==='Harvest')note('Fit parts on arms or free edges. Tap a stack again to select its arm. Robots sell full bins at the hut. Add a control unit for custom routes. Place sprinklers from the field toolbar.')
    else note('Mount parts on arms or free edges. Placement buys it. Drag mounted parts to move. Removing a support stores detached parts too.')
    for(const d of Object.values(parts).filter(d=>d.category===this.tab)){
     const locked=d.tech&&!g.tech.includes(d.tech),held=g.stock[d.id]||0
@@ -306,7 +306,6 @@ export class Workshop{
    el('span',detail,stat)
   }
   tag(b.tiles.length+' parts');tag('Battery '+b.battery);tag('Bin '+(this.index?this.m.load.length:this.get().cargo.length)+'/'+binSize(this.g,this.index))
-  if(b.planting)tag('Growth +'+b.planting+'/s')
   for(const net of b.nets)if(net.jets)tag(net.tanks+' tanks → '+net.jets+' jets · '+Math.round(net.ratio*100)+'%',!net.tanks)
   $('notice').textContent=msg||((this.id?parts[this.id].name+' '+['↑','→','↓','←'][this.r]:'Remove')+' · Drag empty space to pan. Scroll to zoom. Fit all recenters.')
  }

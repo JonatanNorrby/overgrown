@@ -11,20 +11,20 @@ import {parseSave,exportSave,load,persist} from '../src/save.js'
 const tile=(id,x,y,r=0)=>({id,x,y,r}),rig=(...tiles)=>({...machine('starter'),tiles})
 const rich=()=>({...newState(7),coins:1e6})
 const sim=s=>new Simulation(s,()=>{},()=>{})
-const idle={direction:()=>null}
-const advance=(a,n,input=idle)=>{for(let i=0;i<n;i++)a.step(.05,input)}
+import {install,sellSite} from '../src/irrigation.js'
+const advance=(a,n)=>{for(let i=0;i<n;i++)a.step(.05)}
 test('old saves keep progress and refund once',()=>{
  for(const [schema,levels,cost] of [[1,{width:2},434],[2,{helper:2},4950],[3,{workshop:1,operator:1,brush:1},9580]]){
   const s=rich();s.schema=schema;s.levels=levels;s.cut.fill(0);s.cut[schema===1?2:4552]=1;if(schema===1)s.cut.length=1500
   const next=hydrateState(s);assert.equal(next.coins,s.coins+cost);assert.equal(next.cutCount,1);assert.deepEqual(next.garage,garage());assert.deepEqual(hydrateState(next),next)
  }
 })
-test('edge expansion requires presence and money and persists',()=>{
+test('edge expansion requires money and persists',()=>{
  const s=newState()
  assert.equal(bounds(s.land).total,1476)
  assert.equal(cutCells(s,[0,1,2]).count,0)
  assert.equal(expand(s,0),false)
- s.player.y=bounds(s.land).top
+ assert.equal(edgeOffers(s).length,4)
  assert.equal(edgeOffers(s)[0].cost,350)
  assert.equal(expand(s,0),false)
  s.coins=350;assert.ok(expand(s,0));assert.equal(s.coins,0)
@@ -50,8 +50,9 @@ test('flame strength follows connected tanks divided by jets',()=>{
 })
 test('flame ignition consumes fuel, regenerates and cuts in its actual direction',()=>{
  const s=rich();refit(s,0,rig(tile('tank',0,-1),tile('fire',0,-2)),true)
- const a=sim(s);advance(a,1);assert.equal(s.cutCount,0);advance(a,1,{...idle,flame:true});assert.ok(s.cutCount>0)
- const net=a.player.b.nets[0];advance(a,25);assert.ok(net.fuel<4);advance(a,160);assert.equal(net.fuel,4)
+ const a=sim(s);advance(a,1);assert.ok(s.cutCount>0)
+ const net=a.player.b.nets[0];assert.ok(net.lit&&net.fuel<4)
+ advance(a,98);assert.ok(!net.lit&&net.fuel>3.8)
 })
 test('moving joint transforms and propulsion',()=>{
  const b=build(rig(tile('joint',1,0),tile('blade',2,0))),p={x:0,y:0,angle:-Math.PI/2}
@@ -60,7 +61,7 @@ test('moving joint transforms and propulsion',()=>{
 test('every component compiles and runs',()=>{
  for(const id of Object.keys(parts)){
   const s=rich();s.garage.tech=['fusion','ballistics'];refit(s,0,rig(tile(id,1,0)),true)
-  const a=sim(s);advance(a,45,{direction:()=>({x:1,y:0}),flame:true});assert.ok(s.cutCount>0);assert.ok(Number.isFinite(a.player.b.heat))
+  const a=sim(s);advance(a,45);assert.ok(s.cutCount>0);assert.ok(Number.isFinite(a.player.b.heat))
  }
 })
 test('prestige keeps plans, tech and settings, clears physical parts and awards stars',()=>{
@@ -73,11 +74,10 @@ test('save round trip, storage errors, validation and camera',()=>{
  assert.throws(()=>hydrateState({...s,garage:{}}));assert.throws(()=>hydrateState({...s,schema:999}))
  const p=s.player;assert.deepEqual(pointerToWorld({x:.5,y:.5},cameraFor(p,1440,810)),p)
 })
-test('fences stop mower and tools on all sides and unlock up to the full map',()=>{
+test('land purchases unlock all sides without moving a robot',()=>{
  const s=rich(),a=sim(s)
- for(const [i,d] of [{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}].entries()){
+ for(let i=0;i<4;i++){
   for(let n=0;n<2;n++){
-   advance(a,280,{direction:()=>d})
    assert.ok(edgeOffers(s).some(o=>o.i===i))
    assert.ok(expand(s,i));a.resize()
   }
@@ -103,34 +103,53 @@ test('bin bonuses require adjacent balers and never stack per hopper',()=>{
  const s=rich();refit(s,0,rig(tile('bin',0,1),tile('press',0,2),tile('press',1,1),tile('bin',-1,0)),true)
  assert.equal(binSize(s.garage),180)
 })
-test('fresh cuts land, a second pass gathers, return pays on arrival',()=>{
- const s=newState(),a=sim(s)
- advance(a,25,{direction:()=>({x:1,y:0})});assert.ok(s.looseCount>25)
- advance(a,25,{direction:()=>({x:-1,y:0})});assert.ok(s.cargo.length>25)
- advance(a,30);assert.equal(s.coins,0);assert.deepEqual(s.player,{x:1380,y:980})
- advance(a,14,{direction:()=>({x:0,y:-1})});assert.ok(atDepot(a.player));assert.ok(s.coins>25);assert.equal(s.pending,0)
+test('an unattended starter fills its bin, sells at the hut and resumes work',()=>{
+ const s=newState(),a=sim(s),jobs=new Set()
+ for(let i=0;i<800&&!s.sold;i++){
+  advance(a,1);jobs.add(a.player.job)
+  if(!s.sold)assert.equal(s.coins,0)
+ }
+ assert.ok(['Mowing','Collecting','Returning to sell'].every(job=>jobs.has(job)))
+ assert.ok(atDepot(a.player));assert.equal(s.sold,60);assert.ok(s.coins>=60)
+ advance(a,400);assert.ok(s.sold>=120)
 })
 test('vacuum gathers distant clippings without cutting',()=>{
  const s=rich();refit(s,0,rig(tile('vac',1,0)),true)
- cutCells(s,[52*150+80]);advance(sim(s),1);assert.equal(s.cargo.length,1);assert.equal(s.cutCount,1)
+ cutCells(s,[52*150+80]);const a=sim(s);a.player.share=a.player.clients=0;a.tools(a.player,.05);assert.equal(s.cargo.length,1);assert.equal(s.cutCount,1)
 })
 test('growth waits for collection and does not erase unpaid cargo',()=>{
  const s=newState(),a=sim(s)
- cutCells(s,[4551]);advance(a,80);assert.equal(s.looseCount,1)
- collect(s,4551,1);a.resize();advance(a,14);assert.equal(s.cutCount,1)
- advance(a,2);assert.equal(s.cutCount,0);assert.equal(s.cargo.length,1)
+ cutCells(s,[4551]);a.grow(4);assert.equal(s.looseCount,1)
+ collect(s,4551,1);a.resize();a.grow(.7);assert.equal(s.cutCount,1)
+ a.grow(.1);assert.equal(s.cutCount,0);assert.equal(s.cargo.length,1)
  cutCells(s,[4551]);assert.ok(collect(s,4551,2));assert.equal(s.cargo.length,2)
  assert.deepEqual(hydrateState(s),s)
 })
-test('planter connections and power affect growth',()=>{
- const s=rich();refit(s,0,rig(tile('planter',1,0),tile('seed',1,-1),tile('water',2,0)),true)
- const a=sim(s);advance(a,1);assert.equal(a.player.b.planting,10);assert.ok(a.rate>11)
- a.player.b.hot=true;a.player.b.heat=100;advance(a,1);assert.ok(a.rate<2)
+test('irrigation regrows only local collected tiles and moves for free',()=>{
+ const s=rich();cutCells(s,[4551,4598]);collect(s,4551,10);collect(s,4598,10)
+ assert.ok(!install(s,'mist',0));assert.ok(install(s,'mist',4552))
+ assert.ok(!install(s,'rotor',4552))
+ const a=sim(s);a.grow(.51)
+ assert.equal(s.cut[4551],0);assert.equal(s.cut[4598],1)
+ assert.deepEqual(parseSave(exportSave(s)),s)
+ assert.ok(install(s,'mist',4597,s.sites[0]));assert.equal(s.coins,1e6-320)
+ const site=s.sites[0];assert.ok(sellSite(s,site));assert.ok(!sellSite(s,site))
+ assert.equal(s.coins,1e6-80)
+})
+test('retired irrigation attachments refund once and preserve branches',()=>{
+ const s=rich(),g=s.garage
+ g.fleet[0]=rig(tile('planter',1,0),tile('blade',2,0))
+ g.plans.push({...structuredClone(g.fleet[0]),name:'Garden'})
+ g.stock.water=g.stock.seed=1;delete s.sites
+ const n=hydrateState(s)
+ assert.equal(n.coins,1e6+2420)
+ for(const m of [n.garage.fleet[0],n.garage.plans[0]])assert.deepEqual(m.tiles,[tile('arm',1,0),tile('blade',2,0)])
+ assert.deepEqual(hydrateState(n),n)
 })
 test('flame cuts out immediately and recovers after cooling',()=>{
  const s=rich();refit(s,0,rig(tile('tank',0,-1),tile('fire',0,-2)),true)
  const a=sim(s),b=a.player.b;b.heat=99.9
- advance(a,1,{...idle,flame:true});assert.ok(b.hot);assert.ok(!b.nets[0].lit)
+ advance(a,1);assert.ok(b.hot);assert.ok(!b.nets[0].lit)
  advance(a,80);assert.ok(b.hot);advance(a,5);assert.ok(!b.hot)
 })
 test('v0.7 loose clippings outside starter land convert to unpaid cargo',()=>{
@@ -149,15 +168,15 @@ test('land rings increase clipping prices and offer dense grass',()=>{
  assert.equal(terrain(3051).value,4)
  assert.equal(terrain(0).value,12)
 })
-test('smaller bins preserve old overflow until manually delivered',()=>{
+test('smaller bins preserve old overflow until automatically delivered',()=>{
  const s=newState()
  assert.equal(binSize(s.garage),60)
  s.cargo=Array(500).fill(1)
  const n=hydrateState(s),a=sim(n)
  cutCells(n,[4551]);assert.equal(collect(n,4551,a.limit),false)
- advance(a,70);assert.equal(n.pending,500);assert.equal(n.coins,0)
- advance(a,14,{direction:()=>({x:0,y:-1})})
- assert.equal(n.pending,0);assert.equal(n.coins,500)
+ advance(a,5);assert.equal(n.pending,500);assert.equal(n.coins,0)
+ advance(a,14)
+ assert.equal(n.sold,500);assert.equal(n.coins,500)
 })
 test('outward progression is independent on each side and specialist tools cut faster',()=>{
  const s=rich()
@@ -185,7 +204,7 @@ import {geometry,tiles,box} from '../src/geometry.js'
 import {mounted,machineArt} from '../src/art.js'
 import {centerOf} from '../src/field.js'
 
-test('only player chassis receive the speed reduction',()=>{
+test('robot chassis have distinct base speeds',()=>{
  for(const [type,base] of Object.entries({starter:175,industrial:155,tractor:130,robot:115,advanced:145}))
   assert.equal(build(machine(type)).speed,base)
 })
@@ -287,8 +306,8 @@ test('workshop growth runs after refitting without moving or harvesting',()=>{
  const a=sim(s),pos={...s.player}
  a.grow(.76)
  assert.equal(s.cutCount,2)
- refit(s,0,rig(tile('planter',1,0)),true);a.fit()
- a.grow(.31)
+ install(s,'mist',4554);a.fit()
+ a.grow(.51)
  assert.equal(s.cutCount,1)
  assert.equal(s.looseCount,1)
  assert.equal(s.cargo.length,2)
@@ -397,12 +416,12 @@ test('arms carry one part on top and still connect a branch, in either placement
   }
  }
 })
-test('stacked networks preserve adjacent fuel, cooling and planting bonuses',()=>{
+test('stacked networks preserve adjacent fuel and cooling bonuses',()=>{
  const b=build(rig(tile('tank',1,0),tile('arm',1,0),tile('arm',2,0),tile('fire',2,0),
-  tile('cool',2,1),tile('arm',2,1),tile('planter',-1,0),tile('arm',-1,0),tile('seed',-2,0),tile('arm',-2,0)))
+  tile('cool',2,1),tile('arm',2,1)))
  assert.equal(b.nets[0].ratio,1)
  assert.equal(b.tiles.find(t=>t.id==='fire').cooled,true)
- assert.equal(b.planting,5)
+
 })
 test('workshop mounts, rotates and sells each layer independently across saves and undo',()=>{
  const s=rich(),p={x:1,y:0}

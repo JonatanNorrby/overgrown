@@ -1,5 +1,5 @@
-import {isArm} from './parts.js?v=0.13.0'
-import {geometry,center} from './geometry.js?v=0.13.0'
+import {isArm} from './parts.js?v=0.14.0'
+import {geometry,center} from './geometry.js?v=0.14.0'
 // Local axes: the front is up and the crossbar runs left to right.
 function head(c,id,width,depth,time){
  c.save();c.scale(width/36,depth/12);c.translate(-18,-6)
@@ -56,7 +56,7 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
  }else if(['starter','industrial','tractor','advanced','robot'].includes(id)){
   for(const i of [0,12]){box(i,2,4,13,ink);for(let j=3;j<15;j+=3)box(i,j,4,1,'#536562')}
   body(({starter:gold,industrial:'#ee8854',tractor:'#db6950',advanced:'#88ccc3',robot:'#9fcabb'})[id])
-  box(4,5,8,6,ink);for(let j=6;j<11;j+=2)box(5,j,6,1,metal);box(6,1,4,2,light)
+  box(4,5,8,6,ink);for(let j=6;j<11;j+=2)box(5,j,6,1,metal);box(6,1,4,2,light);box(4,4,8,4,ink);box(5,5,2,2,cyan);box(9,5,2,2,cyan)
  }else if(['arm','brace','slide','wire','pipe','split'].includes(id)){
   for(let i=0;i<2;i++){box(5,0,6,16,ink);box(6,0,4,16,color);box(6,0,1,16,light);c.rotate(Math.PI/2)}
   box(4,4,8,8,ink);box(5,5,6,6,color);box(7,7,2,2,ink)
@@ -99,10 +99,7 @@ export function sprite(c,id,x,y,size,angle=0,time=0){
   }
  }else{
   if(!['hammer','coil'].includes(id))body(color)
-  if(id==='planter'){box(3,8,10,5,'#be6d40');box(2,7,12,2,gold);box(7,3,2,5,'#345e30');box(3,2,5,4,'#a1ee62');box(9,1,4,4,'#65bd53')}
-  else if(id==='water'){box(4,4,8,8,'#308cc0');box(6,2,4,9,cyan);box(2,9,12,2,light)}
-  else if(id==='seed'){box(3,4,10,8,'#725132');for(let i=0;i<6;i++)box(4+i%3*3,5+Math.floor(i/3)*4,2,3,gold)}
-  else if(id==='bin'){box(3,3,10,9,ink);box(4,5,8,6,'#78983a');box(5,4,4,3,'#bce775');box(3,12,10,2,gold)}
+  if(id==='bin'){box(3,3,10,9,ink);box(4,5,8,6,'#78983a');box(5,4,4,3,'#bce775');box(3,12,10,2,gold)}
   else if(id==='press'){box(3,4,10,8,gold);for(const j of [5,10])box(j,4,1,8,ink);box(2,2,12,2,light)}
   else if(id==='tank'){box(6,0,4,3,ink);for(const j of [5,10])box(2,j,12,2,'#733929');box(7,7,2,3,gold)}
   else if(id==='solar'){for(let j=4;j<13;j+=4){box(3,j,10,1,light);box(j,2,1,11,light)}}

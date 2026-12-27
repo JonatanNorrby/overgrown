@@ -185,17 +185,34 @@ dialog::backdrop{background:#09150fbd;backdrop-filter:blur(3px)}.dialog-body{pad
 @media(max-width:760px){#harvest{width:205px;font-size:10px;top:5px;padding:6px}.field-hint{white-space:normal;width:max-content;max-width:95%}}
 
 
-#land{position:absolute;left:50%;transform:translateX(-50%);z-index:3;max-width:95%;width:max-content}
-#land{bottom:22px;display:grid;gap:4px}
-#land button{border:2px solid #fff3ae;border-radius:10px;padding:10px 15px;font-size:13px;font-weight:800;box-shadow:0 3px 12px #11221577}
-#land button{color:#2c321d;background:#ffdc76}
-#land button:hover:enabled{background:#ffefb5}
-#land button:disabled{background:#263b2b;color:#ffe395;cursor:default;opacity:1}
-#overdrive-indicator{position:relative;overflow:hidden;padding-bottom:13px}
-#overdrive-indicator:after{content:'';position:absolute;bottom:0;left:0;width:var(--heat);background:#ffbc5b;height:5px}
-#overdrive-indicator.hot:after{background:#ff5438}
-#overdrive-indicator.hot{background:#6b261f;border-color:#ff7f55}
-@media(max-width:850px){#land{bottom:95px}#land button{padding:7px;font-size:11px}}
-#land span{background:#183329ee;padding:5px 9px;border-radius:6px;color:#edffdd;font-size:11px;text-align:center;pointer-events:none}
-
 #guide{text-align:center;padding:3px;color:#dcf4a9;border-radius:4px;font-weight:700}.full #guide{color:#302713}
+/* Fleet monitor and field tools */
+#harvest{left:14px;top:14px;transform:none;width:222px;z-index:2}
+#watch{width:100%;margin-bottom:7px;pointer-events:auto;background:#284539;color:#e4fac3;font:inherit;font-weight:750;border:0;border-radius:6px;padding:5px}
+#field{cursor:grab}
+#field:active{cursor:grabbing}
+.view-tools,.field-actions,#field-menu{display:flex;align-items:center;gap:5px;background:#15291ff5;border:1px solid #87a68177;padding:5px;border-radius:13px;box-shadow:0 4px 14px #10241644}
+.view-tools{position:absolute;top:14px;right:14px}
+.field-dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;display:grid;justify-items:center;gap:8px;max-width:96%}
+.field-dock button,.view-tools button{border:1px solid transparent;background:#304b39;color:#edf6da;font-size:12px;padding:9px 12px;border-radius:8px;font-weight:700;white-space:nowrap}
+.view-tools button{padding:7px 10px}
+.view-tools .active,.field-dock button:hover:enabled,.view-tools button:hover{background:#c2e895;color:#183122}
+.field-actions button{display:flex;gap:7px;align-items:center;padding:9px 17px;font-size:14px}
+.field-actions span{font-size:19px;color:#90d3eb}
+.field-actions button:last-child span{color:#ffdc84}
+.field-actions button:hover span{color:inherit}
+#field-menu{position:absolute;bottom:calc(100% + 8px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(410px,94vw);padding:11px;gap:7px;font-size:13px;max-height:58vh;overflow:auto}
+#field-menu strong{grid-column:1/-1;color:var(--lime);padding:5px 30px 6px 3px}
+#field-menu .dismiss{position:absolute;top:7px;right:8px;font-size:18px;padding:2px 8px;background:transparent;color:#ddebcf}
+#field-menu button:not(.dismiss){white-space:normal;text-align:left;border-left-width:3px}
+#field-menu button:last-child:nth-child(odd){grid-column:1/-1}
+#field-menu button:disabled{opacity:.72}
+#field-menu small{display:block;font-weight:500;opacity:.85;margin-top:4px}
+@media(max-width:700px){
+ #harvest{left:6px;top:6px;width:171px}
+ .view-tools{top:6px;right:6px;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+ .view-tools button{padding:6px;font-size:11px}
+ .field-actions button{font-size:12px;padding:7px 12px}
+ .map-overlay{display:none}
+ .field-dock{bottom:7px}
+}

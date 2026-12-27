@@ -1,4 +1,4 @@
-import {COLS,ROWS,WORLD,TOTAL_CELLS} from './config.js?v=0.13.0'
+import {COLS,ROWS,WORLD,TOTAL_CELLS} from './config.js?v=0.14.0'
 export const directions=['North','East','South','West']
 export const starter=()=>[0,0,0,0]
 export const growthSeconds=.75
@@ -13,10 +13,9 @@ export function growable(box,i){
  !(Math.abs(x+.5-COLS/2)<3&&Math.abs(y+.5-ROWS/2)<2)
 }
 export function edgeOffers(s){
- const b=bounds(s.land),{x,y}=s.player
- const gaps=[y-b.top,b.right-x,b.bottom-y,x-b.left]
+ const b=bounds(s.land)
  const cost=[350,650,1100,1700,2500,3500,4800,6500][s.land.reduce((a,b)=>a+b,0)]
- return directions.flatMap((name,i)=>s.land[i]<2&&gaps[i]<=35?
+ return directions.flatMap((name,i)=>s.land[i]<2?
  [{name,i,cost,area:i%2?25*b.rows:15*b.cols}]:[])
 }
 export function expand(s,i){

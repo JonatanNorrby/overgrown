@@ -1,4 +1,4 @@
-import {DEPOT,atDepot,WORLD} from './config.js?v=0.13.0'
+import {DEPOT,atDepot,WORLD} from './config.js?v=0.14.0'
 
 export const newAirFleet=()=>({ships:[],rotors:0,winch:0,racks:0})
 export const newCourier=()=>({x:DEPOT.x,y:DEPOT.y,count:0,value:0,stops:0,target:-1,returning:false})
@@ -37,14 +37,6 @@ function fly(d,to,step,range){
  const f=Math.min(1,step/r)
  d.x+=dx*f;d.y+=dy*f
  return r-step<=range
-}
-// Helpers keep tier and value together so manual transfers preserve bin colors.
-export function handoff(s,helper,limit){
- const load=helper.b.m.load
- while(load.length&&s.cargo.length<limit){
-  const [tier,value]=load.pop()
-  s.cargo.push(value);s.cargoCounts[tier]++;s.pending+=value
- }
 }
 export function dispatch(s,actors,dt,changed){
  const air=s.garage.air,ships=air.ships

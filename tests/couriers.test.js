@@ -9,7 +9,7 @@ import {buyDrone,dispatch,upgrades,dronePrice} from '../src/couriers.js'
 const tile=(id,x)=>({id,x,y:0,r:0})
 const fresh=()=>({...newState(7),coins:1e6})
 const sim=s=>new Simulation(s,()=>{},()=>{})
-const step=(a,n)=>{for(let i=0;i<n;i++)a.step(.05,{direction:()=>null})}
+const step=(a,n)=>{for(let i=0;i<n;i++)a.step(.05)}
 function load(s,n){
  const ids=Array.from({length:n},(_,i)=>4551+i)
  cutCells(s,ids)
@@ -37,16 +37,17 @@ test('new drones use no mounts, never cut, and deliver once after a midflight re
  assert.ok(buyDrone(s,'ship'))
  const balance=s.coins,a=sim(s)
  assert.equal(a.actors.length,1);assert.equal(a.player.b.mass,before.mass)
- step(a,9)
+ for(let i=0;i<9;i++)dispatch(s,a.actors,.05,()=>{})
  assert.equal(s.cargo.length,0);assert.equal(s.pending,0)
  assert.equal(s.garage.air.ships[0].value,value)
  assert.equal(s.coins,balance)
- const saved=parseSave(exportSave(s));step(sim(saved),200)
+ const saved=parseSave(exportSave(s)),reloaded=sim(saved)
+ for(let i=0;i<200;i++)dispatch(saved,reloaded.actors,.05,()=>{})
  assert.equal(saved.coins,balance+value)
  assert.equal(saved.sold,30);assert.equal(saved.stats.grass,30)
  assert.equal(saved.garage.air.ships[0].count,0)
 })
-test('helper load persists across refits, has separate capacity and transfers by contact without couriers',()=>{
+test('helper load persists across refits, has separate capacity and sells independently without couriers',()=>{
  const s=fresh(),g=s.garage
  g.fleet.push(machine('robot'))
  cutCells(s,[4551]);assert.ok(collect(s,4551,40,g.fleet[1].load))
@@ -55,8 +56,11 @@ test('helper load persists across refits, has separate capacity and transfers by
  assert.equal(binSize(g,1),80);assert.equal(binSize(g),60)
  const n=hydrateState(s)
  assert.equal(n.garage.fleet[1].load.length,1)
- step(sim(n),1)
- assert.equal(n.pending,paid);assert.equal(n.garage.fleet[1].load.length,0)
+ assert.equal(n.garage.fleet[1].load[0][1],paid)
+ n.garage.fleet[1].load=Array.from({length:80},()=>[1,4])
+ const balance=n.coins
+ step(sim(n),20)
+ assert.equal(n.sold,80);assert.equal(n.coins,balance+320)
 })
 test('two drones reserve different bins and pay only after returning',()=>{
  const s=fresh();load(s,30)

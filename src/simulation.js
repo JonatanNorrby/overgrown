@@ -1,10 +1,11 @@
-import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.13.0'
-import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.13.0'
-import {TOTAL_CELLS,terrain,tiers} from './config.js?v=0.13.0'
-import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.13.0'
-import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.13.0'
-import {dispatch,handoff} from './couriers.js?v=0.13.0'
-import {collect,unload,cutCells} from './state.js?v=0.13.0'
+import {landingTime,geometry,pickup,relay,shotSpeed,shot,tiles,flight,hop} from './geometry.js?v=0.14.0'
+import {bounds,perimeter,growthSeconds,growable} from './lawn.js?v=0.14.0'
+import {TOTAL_CELLS,terrain,tiers,DEPOT,atDepot} from './config.js?v=0.14.0'
+import {centerOf,nearestUncut,densePatch,isolated} from './field.js?v=0.14.0'
+import {binSize,build,pose,count,powerFraction} from './parts.js?v=0.14.0'
+import {equipment,growLocal} from './irrigation.js?v=0.14.0'
+import {deliver,dispatch} from './couriers.js?v=0.14.0'
+import {collect,unload,cutCells} from './state.js?v=0.14.0'
 const bound=(n,min,max)=>Math.max(min,Math.min(max,n))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function move(a,t,dt,box){
@@ -34,15 +35,16 @@ export class Simulation{
  }
  grow(dt){
   const s=this.state
-  this.rate=this.actors.reduce((sum,{b})=>sum+(b.hot?0:b.planting*b.power),1/growthSeconds)
+  this.rate=s.sites.reduce((sum,t)=>sum+equipment[t.kind].rate,1/growthSeconds)
   if(!this.soil.length){s.growth=0;return}
-  s.growth+=dt*this.rate
+  s.growth+=dt/growthSeconds
   const ids=[]
   while(s.growth>=1&&this.soil.length){
    const j=Math.floor(Math.random()*this.soil.length),i=this.soil[j]
    this.soil[j]=this.soil.at(-1);this.soil.pop()
    s.cut[i]=0;s.cutCount--;s.growth--;ids.push(i)
   }
+  growLocal(s,this.soil,dt,ids)
   if(!this.soil.length)s.growth=0
   if(ids.length)this.onGrow(ids)
  }
@@ -52,7 +54,7 @@ export class Simulation{
   this.actors=g.fleet.map((m,i)=>{
    const prev=this.actors.find(a=>a.b.m===m)
    if(prev)return prev
-   const a={...this.state.player,limit:binSize(g,i),angle:-Math.PI/2,b:build(m,g.tech),target:-1,burst:0,scan:0,edge:0}
+   const a={...(this.actors[i]||this.state.player),job:'Mowing',returning:false,limit:binSize(g,i),angle:-Math.PI/2,b:build(m,g.tech),target:-1,scan:0,edge:0}
    a.b.power=powerFraction(a.b.supply,a.b.demand)
    pose(a.b,a,this.time);return a
   })
@@ -86,10 +88,10 @@ export class Simulation{
  }
  scavenger(a,reserved){
   const s=this.state
-  if(!s.looseCount||a.b.m.load.length>=a.limit)return null
-  if(!s.loose[a.pick]||reserved.has(a.pick)){
+  if(!s.looseCount||(a.b.m.load||s.cargo).length>=a.limit)return null
+  if(!s.loose[a.pick]||reserved.has(a.pick)||this.landing.has(a.pick)){
    let best=Infinity;a.pick=-1
-   for(let i=0;i<TOTAL_CELLS;i++)if(s.loose[i]&&!reserved.has(i)){
+   for(let i=0;i<TOTAL_CELLS;i++)if(s.loose[i]&&!reserved.has(i)&&!this.landing.has(i)){
     const p=centerOf(i),d=(a.x-p.x)**2+(a.y-p.y)**2
     if(d<best){best=d;a.pick=i}
    }
@@ -110,7 +112,7 @@ export class Simulation{
   if(i<0)i=nearestUncut(cut,a.x,a.y,reserved)
   return i
  }
- tools(a,dt,trigger){
+ tools(a,dt){
   const b=a.b,s=this.state,A=this.effects
   let supply=b.supply
   for(const other of this.actors)if(a!==other&&b.demand>b.supply&&dist(a,other)<relay)supply+=other.share
@@ -128,13 +130,11 @@ export class Simulation{
   b.power=power
   b.heat=Math.max(0,b.heat-(b.hot?18:7)*dt)
   if(b.heat<=25)b.hot=false
-  if(trigger&&!b.hot)a.burst=1.6
-  a.burst=Math.max(0,a.burst-dt)
-  const auto=b.auto||a!==this.player
+
   let heat=0
   for(const n of b.nets){
    n.fuel=Math.min(n.max,n.fuel+dt*n.tanks*.42)
-   n.lit=!!(n.ratio&&power&&!b.hot&&n.fuel>.01&&(a.burst>0||auto&&this.time%5<1.5))
+   n.lit=!!(n.ratio&&power&&!b.hot&&n.fuel>.01&&this.time%5<1.5)
    if(n.lit)n.fuel=Math.max(0,n.fuel-dt*n.jets*n.ratio)
   }
   if(b.hot||!power)return
@@ -192,36 +192,59 @@ export class Simulation{
     this.shots.push({x,y,ux,uy,id,age:0});t.timer=id==='boom'?4:2
    }
   }
-  b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100){b.hot=true;a.burst=0;for(const n of b.nets)n.lit=false}
+  b.heat=Math.min(100,b.heat+heat*dt*power);if(b.heat>=100){b.hot=true;for(const n of b.nets)n.lit=false}
  }
- step(dt,input){
+ step(dt){
 
   if(dt<=0)return
   this.time+=dt
   for(const [i,t] of this.landing)if(this.time>=t)this.landing.delete(i)
   const s=this.state,claimed=new Set()
-  const d=input.direction()
+  let paid=0
   this.effects=this.effects.filter(e=>(e.life-=dt)>0)
   for(const map of [this.oil,this.frost])for(const [i,t] of map)if(this.state.cut[i]||t<this.time)map.delete(i)
-  const p=this.player,target=d?{x:p.x+d.x*100,y:p.y+d.y*100}:input.pointer,reserved=new Set()
+  const p=this.player,reserved=new Set()
   for(const a of this.actors){
    a.clients=this.actors.filter(o=>o!==a&&dist(o,a)<relay&&o.b.demand>o.b.supply).length
    a.share=a.clients&&count(a.b.m,'gen')?Math.max(0,a.b.supply-a.b.demand)/a.clients:0
   }
-  for(const a of this.actors){
-   let dest=target
-   const collecting=a!==p&&a.b.auto&&a.b.m.mode==='Collect'
-   if(collecting)dest=this.scavenger(a,claimed)
-   else if(a!==p){
-    if(a.target<0||this.state.cut[a.target]||reserved.has(a.target))a.target=this.target(a,reserved)
-    if(a.target>=0)reserved.add(a.target)
-    dest=a.target>=0?centerOf(a.target):null
-    if(a.b.auto&&a.b.m.mode==='Follow'&&dist(a,p)>105)dest=p
+  for(const [index,a] of this.actors.entries()){
+   const load=a.b.m.load||s.cargo,n=load.length
+   const courier=s.garage.air.ships.some(d=>d.target===index)
+   const mode=a.b.auto?a.b.m.mode:'Nearest'
+   const full=n>=a.limit
+   if(!n)a.returning=false
+   if(full&&!courier)a.returning=true
+   let dest=null,cutting=false
+   if(!a.returning&&!full){
+    // Alternate small mowing runs with cleanup so even a bare robot earns coins.
+    const cleanup=mode==='Collect'||a.sweeping||s.looseCount>=12*this.actors.length
+    if(cleanup)dest=this.scavenger(a,claimed)
+    a.sweeping=!!dest
+    if(!dest&&(mode!=='Collect'||(index===0&&this.actors.every(v=>v.b.auto&&v.b.m.mode==='Collect')))){
+     if(a.target<0||s.cut[a.target]||reserved.has(a.target))a.target=this.target(a,reserved)
+     if(a.target>=0){
+      reserved.add(a.target);dest=centerOf(a.target);cutting=true
+     }
+     if(mode==='Follow'&&a!==p&&dist(a,p)>105)dest=p
+    }
+    if(!dest&&!cleanup)dest=this.scavenger(a,claimed)
+    if(!dest&&n&&!courier&&!this.landing.size)a.returning=true
    }
-   if(dest&&move(a,dest,dt,this.box)&&a===p){this.state.player={x:p.x,y:p.y};this.onMove()}
+   if(a.returning)dest=DEPOT
+   a.job=a.returning?'Returning to sell':full?'Waiting for drone':cutting?'Mowing':dest?'Collecting':'Idle'
+   if(dest&&move(a,dest,dt,this.box)&&a===p){s.player={x:p.x,y:p.y};this.onMove()}
    pose(a.b,a,this.time)
-   if(dest&&!collecting)this.contact(tiles(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
-   this.tools(a,dt,a===p&&input.flame)
+   if(cutting)this.contact(tiles(a.x,a.y,a.angle,geometry(a.b,a.b.tree[0])),a,dt)
+   this.tools(a,dt)
+   if(a.returning&&atDepot(a)){
+    if(a===p)paid+=unload(s)
+    else{
+     paid+=deliver(s,load.length,load.reduce((v,item)=>v+item[1],0))
+     load.length=0
+    }
+    a.returning=false;a.wait=0;a.job='Unloading'
+   }
   }
   for(const s of this.shots){
    const next=Math.min(flight,s.age+dt)
@@ -238,12 +261,7 @@ export class Simulation{
     if(t.id==='chute')this.gather(t.wx,t.wy,t.dir,geometry(a.b,t),true,a)
    }
   }
-  if(!s.garage.air.ships.length)for(const a of this.helpers){
-   if(a.b.m.load.length&&s.cargo.length<this.limit&&dist(a,p)<48){
-    handoff(s,a,this.limit);this.onMove()
-   }
-  }
-  const paid=unload(s)+dispatch(s,this.actors,dt,this.onMove)
+  paid+=dispatch(s,this.actors,dt,this.onMove)
   if(this.picked.length||paid){this.onHarvest(this.picked,paid);this.picked=[]}
   this.grow(dt)
  }
